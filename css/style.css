@@ -246,9 +246,50 @@ body {
 }
 
 .card {
+  position: relative;
   background: #454547;
   border-radius: 8px;
   overflow: hidden;
+}
+
+.card__fav {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition: background .15s ease, color .15s ease, transform .15s ease;
+}
+
+.card__fav:hover {
+  background: #000000;
+  transform: scale(1.1);
+}
+
+.card__fav.ativo {
+  color: #ff5a7e;
+}
+
+.card__fav.ativo svg {
+  fill: currentColor;
+}
+
+.card__fav:focus-visible {
+  outline: 2px solid #f7ec0a;
+  outline-offset: 2px;
+}
+
+.btn-icone[hidden] {
+  display: none;
 }
 
 .card img {

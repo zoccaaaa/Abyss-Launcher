@@ -60,6 +60,7 @@ unset($slug, $item, $idJogo, $nome, $preco, $generos, $menorPreco, $catalogoBusc
         <div class="opcoes-perfil">
           <a href="#editar-perfil">Editar perfil</a>
           <a href="<?= htmlspecialchars($paginaBiblioteca) ?>">Biblioteca</a>
+          <?php if (!empty($favoritosOk)) { ?><a href="<?= htmlspecialchars($paginaFavoritos) ?>">Favoritos</a><?php } ?>
         </div>
       </details>
       <img src="img/logo.png" alt="Logo Abyss">
