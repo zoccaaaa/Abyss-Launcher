@@ -2,14 +2,14 @@
 require __DIR__ . '/config.php';
 include __DIR__ . "/data/jogos.php";
 
-// Vídeo do jogo: usa img/<mesmo-nome-da-imagem>.mp4 se o arquivo existir (ex.: img/elden-ring.mp4)
+
 foreach ($jogos as &$jogo) {
     $video = preg_replace('/\.[A-Za-z0-9]+$/', '.mp4', $jogo["img"]);
     $jogo["video"] = file_exists(__DIR__ . "/" . $video) ? $video : "";
 }
 unset($jogo, $video);
 
-// Dados do banner no mesmo formato dos jogos (usado pelo botão "Compre agora" do banner)
+
 $bannerModal = [
     "nome"        => $banner["nome"],
     "generos"     => $banner["generos"],
@@ -22,12 +22,14 @@ $bannerModal = [
     "sinopse"     => $banner["sinopse"],
 ];
 
-// Jogos já favoritados (banco do projeto de favoritos). Se o banco não abrir, a lista fica vazia.
+
 $favIds = [];
 if ($favoritosOk) {
     try {
         require_once $dbFavoritos;
-        $favIds = idsFavoritos(bancoFavoritos());
+    if (function_exists('bancoFavoritos') && function_exists('idsFavoritos')) {
+      $favIds = idsFavoritos(bancoFavoritos());
+    }
     } catch (Throwable $erroFav) {
         $favIds = [];
     }
