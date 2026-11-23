@@ -1,4 +1,5 @@
 <?php
+require __DIR__ . '/config.php';
 include __DIR__ . "/data/jogos.php";
 
 // Vídeo do jogo: usa img/<mesmo-nome-da-imagem>.mp4 se o arquivo existir (ex.: img/elden-ring.mp4)
@@ -339,14 +340,19 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
 
     window.abrirJogo = abrir;
 
-    // "Compre agora" do banner e os cards levam para a tela do jogo (catalogo.php).
-    // O modal fica só para o botão "Surpreenda-me" (window.abrirJogo).
+    // Os cards do catálogo abrem a tela do jogo: <tela do jogo>?id=<id do jogo>
+    var PAGINA_JOGO = <?= json_encode($paginaJogo) ?>;
+
+    // "Compre agora" do banner abre o modal (o Cyberpunk ainda não existe na tela do jogo)
     document.getElementById("heroComprar").addEventListener("click", function () {
-      window.location.href = "catalogo.php?jogo=banner";
+      abrirDetalhes(BANNER, -1, this);
     });
 
     cards.forEach(function (c) {
-      function ir() { window.location.href = "catalogo.php?jogo=" + c.dataset.indice; }
+      function ir() {
+        var j = JOGOS[c.dataset.indice];
+        if (j && j.id) window.location.href = PAGINA_JOGO + "?id=" + encodeURIComponent(j.id);
+      }
       c.addEventListener("click", ir);
       c.addEventListener("keydown", function (e) {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ir(); }

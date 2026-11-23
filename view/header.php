@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/config.php';
 // Carrega o catálogo (require devolve o array; include_once não devolve nada se já foi carregado)
 $catalogoBusca = $jogos ?? require __DIR__ . "/../data/jogos.php";
 
@@ -8,27 +9,30 @@ $itensBusca = [];
 foreach ($catalogoBusca as $slug => $item) {
     $nome = $item["titulo"] ?? $item["nome"] ?? "";
 
-    $preco = "";
+    $preco = $item["preco"] ?? "";
     if (!empty($item["condicoes"]) && is_array($item["condicoes"])) {
         $menorPreco = min(array_column($item["condicoes"], "preco"));
         $preco = "A partir de R$ " . number_format($menorPreco, 2, ",", ".");
     }
 
-    $generos = $item["genero"] ?? "";
+    $generos = $item["generos"] ?? $item["genero"] ?? "";
     if (is_array($generos)) {
         $generos = implode(", ", $generos);
     }
+
+    // "id" do jogo na tela do jogo (se o catálogo não tiver, usa a própria chave)
+    $idJogo = $item["id"] ?? $slug;
 
     $itensBusca[] = [
         "id"      => $slug,
         "nome"    => $nome,
         "generos" => $generos,
         "preco"   => $preco,
-        "img"     => $item["img"] ?? $item["imagem"] ?? "",
-        "url"     => "index.php#jogo-" . $slug,
+        "img"     => trim((string)($item["img"] ?? $item["imagem"] ?? "")),
+        "url"     => $paginaJogo . "?id=" . urlencode((string)$idJogo),
     ];
 }
-unset($slug, $item, $nome, $preco, $generos, $menorPreco, $catalogoBusca);
+unset($slug, $item, $idJogo, $nome, $preco, $generos, $menorPreco, $catalogoBusca);
 ?>
 <header>
     <div class="esquerda">
@@ -55,7 +59,7 @@ unset($slug, $item, $nome, $preco, $generos, $menorPreco, $catalogoBusca);
         </summary>
         <div class="opcoes-perfil">
           <a href="#editar-perfil">Editar perfil</a>
-          <a href="#biblioteca">Biblioteca</a>
+          <a href="<?= htmlspecialchars($paginaBiblioteca) ?>">Biblioteca</a>
         </div>
       </details>
       <img src="img/logo.png" alt="Logo Abyss">
@@ -118,10 +122,17 @@ document.addEventListener('click', (evento) => {
     atual = i;
   }
 
+  // Clicou num resultado da pesquisa: abre a tela do jogo
   function irPara(jogo) {
     fechar();
+    window.location.href = jogo.url;
+  }
+
+  // "Ver todos os resultados": fica no catálogo, rola até o 1º card e destaca
+  function mostrarNoCatalogo(jogo) {
+    fechar();
     var card = document.getElementById("jogo-" + jogo.id);
-    if (!card) { window.location.href = jogo.url; return; }   // fora da página do catálogo
+    if (!card) { window.location.href = "index.php#jogo-" + jogo.id; return; }   // fora da página do catálogo
     destacarCard(card);
     history.replaceState(null, "", "#jogo-" + jogo.id);
   }
@@ -147,7 +158,7 @@ document.addEventListener('click', (evento) => {
 
   function verTodos() {
     fechar();
-    if (encontrados.length) irPara(encontrados[0]);
+    if (encontrados.length) mostrarNoCatalogo(encontrados[0]);
   }
 
   function desenhar() {
