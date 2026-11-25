@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/config.php';
 
-// Tela "Minha Biblioteca": lê as compras gravadas em data/biblioteca.json (pelo projeto do jogo)
+
 $arqBiblioteca = __DIR__ . '/data/biblioteca.json';
 $lista = is_file($arqBiblioteca) ? json_decode(file_get_contents($arqBiblioteca), true) : [];
 if (!is_array($lista)) $lista = [];
@@ -9,12 +9,12 @@ if (!is_array($lista)) $lista = [];
 $e     = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 $moeda = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
 
-// Ordenação (links, sem JavaScript)
+
 $ordens = ['recentes' => 'Mais recentes', 'nome' => 'A–Z', 'valor' => 'Maior valor'];
 $ordem  = $_GET['ordem'] ?? 'recentes';
 if (!isset($ordens[$ordem])) $ordem = 'recentes';
 
-$meus = array_reverse($lista, true);   // mais recentes primeiro
+$meus = array_reverse($lista, true);  
 if ($ordem === 'nome')  uasort($meus, fn($a, $b) => strcasecmp($a['titulo'] ?? '', $b['titulo'] ?? ''));
 if ($ordem === 'valor') uasort($meus, fn($a, $b) => ($b['preco'] ?? 0) <=> ($a['preco'] ?? 0));
 
