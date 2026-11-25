@@ -1,239 +1,115 @@
+<?php
+require __DIR__ . '/config.php';
+require __DIR__ . '/db.php';
 
+$e     = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+$moeda = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
+
+// Ordenação (links, sem JavaScript)
+$ordens = ['recentes' => 'Mais recentes', 'nome' => 'A–Z', 'preco' => 'Menor preço'];
+$ordem  = $_GET['ordem'] ?? 'recentes';
+if (!isset($ordens[$ordem])) $ordem = 'recentes';
+$orderBy = ['recentes' => 'criado_em DESC', 'nome' => 'titulo COLLATE NOCASE ASC', 'preco' => 'preco IS NULL, preco ASC'][$ordem];
+
+$itens = [];
+$erroBanco = '';
+try {
+  $pdo = bancoFavoritos();
+
+  // Tirar dos favoritos (formulário, sem JavaScript)
+  if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['remover'])) {
+    $pdo->prepare('DELETE FROM favoritos WHERE jogo_id = ?')->execute([(string)$_POST['remover']]);
+    header('Location: index.php?ordem=' . urlencode($ordem));
+    exit;
+  }
+
+  $itens = $pdo->query("SELECT * FROM favoritos ORDER BY $orderBy")->fetchAll(PDO::FETCH_ASSOC);
+} catch (Throwable $erro) {
+  $erroBanco = 'Não foi possível abrir o banco de favoritos. Verifique se a extensão pdo_sqlite está ativa no PHP e se a pasta data/ tem permissão de escrita.';
+}
+
+$total  = count($itens);
+$precos = array_filter(array_column($itens, 'preco'), fn($p) => $p !== null);
+$menor  = $precos ? min($precos) : null;
+$soma   = $precos ? array_sum($precos) : null;
+?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Abyss | Início</title>
-    <link rel="icon" type="image/png" href="./imagens/logo.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./css/header.css">
-    <link rel="stylesheet" href="./css/index.css">
-    <link rel="stylesheet" href="./css/footer.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meus Favoritos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/favoritos.css">
+<link rel="stylesheet" href="css/header.css">
+<link rel="stylesheet" href="css/footer.css">
 </head>
 <body>
-    <?php
-    require './view/header.php'; 
-    ?>
+<?php include __DIR__ . "/view/header.php"; ?>
 
+<section class="fav-hero">
+  <div>
+    <h1>Meus<br>Favoritos</h1>
+    <p>Os jogos que você quer por perto.</p>
+  </div>
+  <div class="fav-stats">
+    <div><strong><?= $total ?></strong><span>Favoritos</span></div>
+    <div><strong><?= $menor !== null ? $e($moeda($menor)) : '—' ?></strong><span>Menor preço</span></div>
+    <div><strong><?= $soma !== null ? $e($moeda($soma)) : '—' ?></strong><span>Valor somado</span></div>
+  </div>
+</section>
 
-   <section class="banner" aria-label="Destaque da semana: Phantom Blade Zero" data-video-banner>
-    <video class="banner-video" muted loop playsinline preload="none" poster="./imagens/Banner.png" aria-hidden="true">
-        <source src="./imagens/Video banner.mp4" type="video/mp4">
-    </video>
-    <div class="banner-conteudo">
-        <img class="banner-logo" src="./imagens/Logotipo Phantom Blade Zero.png" alt="Phantom Blade Zero">
-        <p class="banner-status">DESTAQUE DA SEMANA</p>
-        <div class="acoes">
-            <a class="comprar" href="#">Ver jogo</a>
-            <button type="button" aria-label="Favoritar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v18l-6-4-6 4z"/></svg></button>
-        </div>
+<main class="fav-wrap">
+  <?php if ($erroBanco): ?>
+    <p class="fav-erro"><?= $e($erroBanco) ?></p>
+
+  <?php elseif ($total): ?>
+    <div class="fav-barra">
+      <h2>Jogos favoritados <small><?= $total ?> <?= $total === 1 ? 'jogo' : 'jogos' ?></small></h2>
+      <nav class="fav-ordem" aria-label="Ordenar">
+        <?php foreach ($ordens as $chave => $rotulo): ?>
+          <a href="?ordem=<?= $chave ?>" class="<?= $chave === $ordem ? 'on' : '' ?>"><?= $e($rotulo) ?></a>
+        <?php endforeach; ?>
+      </nav>
     </div>
-   </section>
 
-     <div class="destaques">
-        <div class="titulo">
-            <h1>Jogos em destaque</h1>
-            <div class="linha"></div>
-        </div>
-
-        <div class="jogos">
-            <div class="iten">
-                <img src="./imagens/Fifa.png" alt="EA Sports FC 27">
-                <div class="informacoes">
-                    <h2>EA Sports FC 27</h2>
-                    <p>Esportes</p>
-                    <div class="final">
-                        <h3>R$ 349,99</h3>
-                        <a href="#">Ver jogo <span>&rsaquo;</span></a>
-                    </div>
-                </div>
+    <div class="fav-grid">
+      <?php foreach ($itens as $fav): $url = $URL_JOGO . '?id=' . urlencode($fav['jogo_id']); ?>
+        <article class="fav-card">
+          <a class="fav-capa" href="<?= $e($url) ?>" aria-label="Abrir <?= $e($fav['titulo']) ?>">
+            <img src="<?= $e($DIR_JOGO . $fav['imagem']) ?>" alt="<?= $e($fav['titulo']) ?>">
+          </a>
+          <form method="post" class="fav-remover">
+            <button type="submit" name="remover" value="<?= $e($fav['jogo_id']) ?>" class="fav-x" title="Tirar dos favoritos">♥</button>
+          </form>
+          <div class="fav-corpo">
+            <h3 class="fav-nome"><a href="<?= $e($url) ?>"><?= $e($fav['titulo']) ?></a></h3>
+            <?php if (!empty($fav['genero'])): ?><p class="fav-genero"><?= $e($fav['genero']) ?></p><?php endif; ?>
+            <?php if (!empty($fav['plataformas'])): ?>
+              <p class="fav-plat"><?php foreach (explode(', ', $fav['plataformas']) as $plat): ?><span><?= $e($plat) ?></span><?php endforeach; ?></p>
+            <?php endif; ?>
+            <div class="fav-rodape">
+              <div class="fav-preco">
+                <?php if ($fav['preco'] !== null): ?><small>A partir de</small><strong><?= $e($moeda($fav['preco'])) ?></strong><?php else: ?><small>Em breve</small><?php endif; ?>
+              </div>
+              <a class="fav-ver" href="<?= $e($url) ?>">Ver jogo</a>
             </div>
-
-            
-        </div>
-     </div>
-
-   <section class="vitrine" aria-label="Jogos em destaque">
-        <article class="jogo-principal" id="jogo-principal">
-            <div class="jogo-conteudo">
-                <img class="logo-jogo" src="./imagens/remothered nome.png" alt="Remothered: Red Nun’s Legacy" data-logo>
-                <p class="disponibilidade" data-status>JÁ DISPONÍVEL</p>
-                <p class="descricao" data-descricao>Uma mãe. Uma filha desaparecida. Um mistério esperando pra ser desvendado</p>
-                <p class="preco" data-preco>R$ 80,00</p>
-                <div class="acoes">
-                    <a class="comprar" href="#">Compre agora</a>
-                    <button class="favorito-vitrine" type="button" aria-label="Favoritar" aria-pressed="false" data-favoritar-vitrine><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button>
-                </div>
-            </div>
+          </div>
         </article>
-        <nav class="lista-jogos" aria-label="Escolher jogo em destaque">
-            <button class="jogo-opcao" type="button" data-jogo="vampyr" aria-pressed="false"><img src="./imagens/Vampir.png" alt=""><span>Vampir</span><i></i></button>
-            <button class="jogo-opcao selecionado" type="button" data-jogo="remothered" aria-pressed="true"><img src="./imagens/remothered.png" alt=""><span>Remothered:<br> Red Nun’s...</span><i></i></button>
-            <button class="jogo-opcao" type="button" data-jogo="lego" aria-pressed="false"><img src="./imagens/LEGO Batman.png" alt=""><span>Lego Batman: O ..</span><i></i></button>
-            <button class="jogo-opcao" type="button" data-jogo="corsair" aria-pressed="false"><img src="./imagens/Corsair.png" alt=""><span>Corsair cove</span><i></i></button>
-        </nav>
-   </section>
+      <?php endforeach; ?>
+    </div>
 
-   <section class="descubra" aria-label="Descubra algo novo">
-        <div class="descubra-titulo">
-            <h1>Descobrir algo novo</h1>
-            <div class="linha"></div>
-        </div>
-        <div class="descubra-conteudo">
-            <article class="descubra-banner">
-                <img src="./imagens/descubra.png" alt="Descobrir algo novo">
-                <h2>Descobrir<br>algo novo</h2>
-                <a href="#">Ver mais</a>
-            </article>
-            <div class="descubra-jogos">
-                <div class="descubra-jogo"><a class="descubra-jogo-link" href="#"><img src="./imagens/Sorry We Are Closed.png" alt=""><span><strong>Sorry were closed</strong><small>R$ 21,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="descubra-jogo"><a class="descubra-jogo-link" href="#"><img src="./imagens/Metro 2030.png" alt=""><span><strong>Metro 2039</strong><small>R$ 359,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="descubra-jogo"><a class="descubra-jogo-link" href="#"><img src="./imagens/Permafrost.png" alt=""><span><strong>Permafrost</strong><small>R$ 65,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="descubra-jogo"><a class="descubra-jogo-link" href="#"><img src="./imagens/Beautiful ligth.png" alt=""><span><strong>Beautiful Light</strong><small>R$ 229,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="descubra-jogo"><a class="descubra-jogo-link" href="#"><img src="./imagens/Forever ago.png" alt=""><span><strong>Forever Ago</strong><small>R$ 70,00</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="descubra-jogo"><a class="descubra-jogo-link" href="#"><img src="./imagens/Out of word.png" alt=""><span><strong>Out of words</strong><small>R$ 199,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-            </div>
-        </div>
-   </section>
+  <?php else: ?>
+    <div class="fav-vazio">
+      <div class="fav-vazio-icone">♥</div>
+      <h2>Nenhum favorito ainda</h2>
+      <p>Abra um jogo e clique em “Favoritar” para guardá-lo aqui.</p>
+      <a class="fav-ver" href="<?= $e($URL_HOME) ?>">Explorar o catálogo</a>
+    </div>
+  <?php endif; ?>
+</main>
 
-   <section class="descontos" aria-label="Descontos em destaque">
-        <div class="descontos-titulo">
-            <h1>Descontos em destaque</h1>
-            <div class="linha"></div>
-        </div>
-        <div class="descontos-jogos">
-            <article class="desconto-jogo">
-                <img src="./imagens/Tomb raider.png" alt="Rise of the Tomb Raider: 20 Year Celebration">
-                <p class="categoria">Jogo base</p>
-                <h2>Rise of the Tomb Raider:<br>20 year celebration</h2>
-                <div class="precos-desconto"><span class="porcentagem">-90%</span><del>R$ 95,00</del><strong>R$ 9,50</strong></div>
-            </article>
-            <article class="desconto-jogo">
-                <img src="./imagens/Tomb Raider GOTY.png" alt="Tomb Raider GOTY">
-                <p class="categoria">Jogo base</p>
-                <h2>Tomb Raider GOTY</h2>
-                <div class="precos-desconto"><span class="porcentagem">-90%</span><del>R$ 39,00</del><strong>R$ 3,90</strong></div>
-            </article>
-            <article class="desconto-jogo">
-                <img src="./imagens/Metro Exodus.png" alt="Metro Exodus">
-                <p class="categoria">Jogo base</p>
-                <h2>Metro Exodus</h2>
-                <div class="precos-desconto"><span class="porcentagem">-90%</span><del>R$ 149,00</del><strong>R$ 14,90</strong></div>
-            </article>
-        </div>
-   </section>
-
-   <section class="lancamentos" aria-label="Novos lançamentos">
-        <div class="lancamentos-titulo">
-            <h1>Novos lançamentos</h1>
-            <div class="linha"></div>
-        </div>
-        <div class="lancamentos-conteudo">
-            <article class="lancamentos-banner">
-                <img src="./imagens/Verde lancamentos.png" alt="">
-                <h2>Novos<br>lançamentos</h2>
-                <a href="#">Ver mais</a>
-            </article>
-            <div class="lancamentos-jogos">
-                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="#"><img src="./imagens/Lost twin.png" alt=""><span><strong>Lost twins II</strong><small>Em breve!</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="#"><img src="./imagens/Tatto shop simulator.png" alt=""><span><strong>Tattoo Shop Simulator</strong><small>R$ 50,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="#"><img src="./imagens/My dear.exe.png" alt=""><span><strong>My dear.exe</strong><small>R$ 20,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="#"><img src="./imagens/Deadly Match.png" alt=""><span><strong>Deadly match</strong><small>R$ 15,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="#"><img src="./imagens/Loftia.png" alt=""><span><strong>Loftia</strong><small>R$ 70,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="#"><img src="./imagens/RObot mil.png" alt=""><span><strong>Robot mil</strong><small>R$ 12,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-            </div>
-        </div>
-   </section>
-
-    <script>
-    (() => {
-        const jogos = {
-            vampyr: { banner: './imagens/vampyr banner.jpg', logo: './imagens/vampyr logo.png', alt: 'Vampyr', descricao: 'Em uma Londres tomada pela doença, escolha quem vive e quem morre.', preco: 'R$ 59,99' },
-            remothered: { banner: './imagens/Remothered Banner.png', logo: './imagens/remothered nome.png', alt: 'Remothered: Red Nun’s Legacy', descricao: 'Uma mãe. Uma filha desaparecida. Um mistério esperando pra ser desvendado', preco: 'R$ 80,00' },
-            lego: { banner: './imagens/LEGO batman banner.jpg', logo: './imagens/Logo lego batman.png', alt: 'LEGO Batman', descricao: 'Vista a capa, proteja Gotham e viva uma aventura cheia de ação.', preco: 'R$ 99,99' },
-            corsair: { banner: './imagens/Corsair banner.jpg', logo: './imagens/Corsair Cove logo.png', alt: 'Corsair Cove', descricao: 'Explore novos mares e descubra os segredos de Corsair Cove.', preco: 'R$ 49,99' }
-        };
-        const favoritosVitrine = Object.fromEntries(Object.keys(jogos).map((id) => [id, false]));
-        const principal = document.querySelector('#jogo-principal');
-        const favoritoPrincipal = principal.querySelector('[data-favoritar-vitrine]');
-        const botoes = [...document.querySelectorAll('.jogo-opcao')];
-        let atual = 1;
-        let timer;
-        function selecionar(indice, automatico = false) {
-            atual = indice;
-            const botao = botoes[indice];
-            const jogo = jogos[botao.dataset.jogo];
-            favoritoPrincipal.dataset.jogo = botao.dataset.jogo;
-            favoritoPrincipal.setAttribute('aria-pressed', favoritosVitrine[botao.dataset.jogo] ? 'true' : 'false');
-            favoritoPrincipal.setAttribute('aria-label', favoritosVitrine[botao.dataset.jogo] ? 'Remover dos favoritos' : 'Favoritar');
-            principal.style.backgroundImage = `linear-gradient(90deg, rgba(0,0,0,.86), rgba(0,0,0,.28) 58%, rgba(0,0,0,.05)), url("${jogo.banner}")`;
-            principal.querySelector('[data-logo]').src = jogo.logo;
-            principal.querySelector('[data-logo]').alt = jogo.alt;
-            principal.querySelector('[data-descricao]').textContent = jogo.descricao;
-            principal.querySelector('[data-preco]').textContent = jogo.preco;
-            botoes.forEach((item, i) => {
-                item.classList.toggle('selecionado', i === indice);
-                item.setAttribute('aria-pressed', i === indice ? 'true' : 'false');
-                item.style.setProperty('--progresso', '0%');
-            });
-            clearInterval(timer);
-            let progresso = 0;
-            timer = setInterval(() => {
-                progresso += 2;
-                botao.style.setProperty('--progresso', `${progresso}%`);
-                if (progresso >= 100) selecionar((atual + 1) % botoes.length, true);
-            }, 200);
-        }
-        botoes.forEach((botao, indice) => botao.addEventListener('click', () => selecionar(indice)));
-        favoritoPrincipal.addEventListener('click', () => {
-            const jogoId = favoritoPrincipal.dataset.jogo;
-            favoritosVitrine[jogoId] = !favoritosVitrine[jogoId];
-            const favoritado = favoritosVitrine[jogoId];
-            favoritoPrincipal.setAttribute('aria-pressed', favoritado ? 'true' : 'false');
-            favoritoPrincipal.setAttribute('aria-label', favoritado ? 'Remover dos favoritos' : 'Favoritar');
-        });
-        selecionar(atual, true);
-        const banner = document.querySelector('[data-video-banner]');
-        const bannerVideo = banner.querySelector('.banner-video');
-
-        function iniciarVideoBanner() {
-            banner.classList.add('video-ativo');
-            const reproducao = bannerVideo.play();
-            if (reproducao && typeof reproducao.catch === 'function') {
-                reproducao.catch(() => banner.classList.remove('video-ativo'));
-            }
-        }
-
-        function pausarVideoBanner() {
-            bannerVideo.pause();
-            bannerVideo.currentTime = 0;
-            banner.classList.remove('video-ativo');
-        }
-
-        banner.addEventListener('pointerenter', (evento) => {
-            if (evento.pointerType === 'mouse') iniciarVideoBanner();
-        });
-        banner.addEventListener('pointerleave', pausarVideoBanner);
-        banner.addEventListener('focusin', iniciarVideoBanner);
-        banner.addEventListener('focusout', (evento) => {
-            if (!banner.contains(evento.relatedTarget)) pausarVideoBanner();
-        });
-        document.querySelectorAll('.favoritar').forEach((botao) => {
-            botao.addEventListener('click', () => {
-                const favoritado = botao.getAttribute('aria-pressed') === 'true';
-                botao.setAttribute('aria-pressed', favoritado ? 'false' : 'true');
-                botao.setAttribute('aria-label', favoritado ? 'Favoritar' : 'Remover dos favoritos');
-                if (favoritado) botao.blur();
-            });
-        });
-    })();
-    </script>
-
-    <?php
-    require './view/footer.php';
-    ?>
+<?php include __DIR__ . "/view/footer.php"; ?>
 </body>
 </html>

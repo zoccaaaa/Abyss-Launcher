@@ -1,7 +1,7 @@
 <header>
     <div class="esquerda">
-      <img class="logo-abyss" src="./imagens/logo.png" alt="Abyss Launcher">
-      <a href="./index.php" class="<?= basename($_SERVER['PHP_SELF']) === 'index.php' ? 'ativo' : '' ?>">Inicio</a>
+      <img class="logo-abyss" src="img/logo.png" alt="Abyss Launcher">
+      <a href="<?= htmlspecialchars($URL_HOME ?? 'index.php') ?>" class="">Inicio</a>
       <a href="">Catalogo</a>
       <a href="">Sobre nós</a>
     </div>
@@ -19,12 +19,12 @@
     <div class="direita">
       <details class="menu-perfil">
         <summary aria-label="Abrir opções do perfil">
-          <img src="./imagens/perfil.png" alt="Foto de perfil">
+          <img src="img/PERFIL.png" alt="Foto de perfil">
         </summary>
         <div class="opcoes-perfil">
           <a href="#editar-perfil">Editar perfil</a>
-          <a href="#biblioteca">Biblioteca</a>
-          <a href="./carrinho.php">Carrinho</a>
+          <a href="<?= htmlspecialchars($URL_BIBLIOTECA ?? '#') ?>">Biblioteca</a>
+          <a href="index.php">Favoritos</a>
         </div>
       </details>
     </div>

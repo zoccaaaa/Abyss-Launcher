@@ -4,7 +4,7 @@
 }
 
 .footer{
-  background-color: #000000;
+  background-color: #1A1A1A;
   color: whitesmoke;
 
   .pt1{
@@ -81,16 +81,23 @@
   }
 
   .pt2{
-    min-height: 40px;
-    padding: 7px 2.8%;
+    min-height: 58px;
+    padding: 0 2.8%;
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
     border-top: 1px solid #777;
+
+    img{
+      width: 36px;
+      height: 36px;
+      object-fit: contain;
+      border: 1px solid whitesmoke;
+      border-radius: 50%;
+    }
 
     p{
       font-size: 12px;
-      text-align: center;
     }
   }
 }
