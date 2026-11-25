@@ -2,14 +2,24 @@
 require __DIR__ . '/config.php';
 include __DIR__ . "/data/jogos.php";
 
+// Favoritos (banco SQLite do projeto "favoritos"): marca o coração dos jogos já favoritados
+$favoritosIds = [];
+if (is_file($ARQ_FAVORITOS)) {
+    try {
+        $bancoFav = new PDO('sqlite:' . $ARQ_FAVORITOS);
+        $favoritosIds = $bancoFav->query('SELECT jogo_id FROM favoritos')->fetchAll(PDO::FETCH_COLUMN);
+    } catch (Throwable $erroFav) { /* sem pdo_sqlite ou banco ainda vazio: os corações aparecem vazios */ }
+}
 
+// Vídeo do jogo: usa img/<mesmo-nome-da-imagem>.mp4 se o arquivo existir (ex.: img/elden-ring.mp4)
 foreach ($jogos as &$jogo) {
     $video = preg_replace('/\.[A-Za-z0-9]+$/', '.mp4', $jogo["img"]);
     $jogo["video"] = file_exists(__DIR__ . "/" . $video) ? $video : "";
+    $jogo["fav"]   = !empty($jogo["id"]) && in_array($jogo["id"], $favoritosIds, true);
 }
 unset($jogo, $video);
 
-
+// Dados do banner no mesmo formato dos jogos (usado pelo botão "Compre agora" do banner)
 $bannerModal = [
     "nome"        => $banner["nome"],
     "generos"     => $banner["generos"],
@@ -22,18 +32,6 @@ $bannerModal = [
     "sinopse"     => $banner["sinopse"],
 ];
 
-
-$favIds = [];
-if ($favoritosOk) {
-    try {
-        require_once $dbFavoritos;
-    if (function_exists('bancoFavoritos') && function_exists('idsFavoritos')) {
-      $favIds = idsFavoritos(bancoFavoritos());
-    }
-    } catch (Throwable $erroFav) {
-        $favIds = [];
-    }
-}
 
 $contagem = [];
 foreach ($jogos as $j) {
@@ -109,9 +107,14 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
       <?php foreach ($jogos as $i => $j) { ?>
         <article class="card" id="jogo-<?= $i ?>" data-indice="<?= $i ?>" tabindex="0" role="link" data-generos="<?= htmlspecialchars(str_replace(" • ", "|", $j["generos"])) ?>">
           <img src="<?= $j["img"] ?>" alt="<?= $j["nome"] ?>">
-          <button type="button" class="card__fav<?= in_array($j["id"], $favIds, true) ? " ativo" : "" ?>" data-id="<?= htmlspecialchars($j["id"]) ?>" aria-pressed="<?= in_array($j["id"], $favIds, true) ? "true" : "false" ?>" aria-label="Favoritar <?= htmlspecialchars($j["nome"]) ?>">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.5-9.3A5.2 5.2 0 0 1 12 6.4a5.2 5.2 0 0 1 9.5 4.8c-2 4.7-9.5 9.3-9.5 9.3z"/></svg>
-          </button>
+          <?php if (!empty($j["id"])): $ehFav = in_array($j["id"], $favoritosIds, true); ?>
+          <!-- Favoritar: o formulário envia para a tela do jogo, que grava no banco e volta para este card -->
+          <form method="post" action="<?= htmlspecialchars($paginaJogo . '?id=' . urlencode($j["id"])) ?>" class="card__fav-form">
+            <input type="hidden" name="retorno" value="home">
+            <input type="hidden" name="ancora" value="jogo-<?= $i ?>">
+            <button type="submit" name="favoritar" value="1" class="card__fav<?= $ehFav ? ' on' : '' ?>" title="<?= $ehFav ? 'Tirar dos favoritos' : 'Favoritar' ?>" aria-label="<?= $ehFav ? 'Tirar dos favoritos' : 'Favoritar' ?>"><?= $ehFav ? '♥' : '♡' ?></button>
+          </form>
+          <?php endif; ?>
           <div class="card__corpo">
             <h3 class="card__nome"><?= $j["nome"] ?></h3>
             <p class="card__generos"><?= $j["generos"] ?></p>
@@ -250,93 +253,48 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
 
         <div class="modal__compra">
           <span class="modal__preco" id="modalPreco"></span>
-          <button type="button" class="btn-comprar">Compre agora</button>
+          <!-- Compre agora: envia para a tela do jogo, que grava na biblioteca e abre a biblioteca -->
+          <form method="post" id="modalFormComprar" class="modal__form" action="<?= htmlspecialchars($paginaJogo) ?>">
+            <input type="hidden" name="id" value="">
+            <input type="hidden" name="tipo" value="fisico">
+            <input type="hidden" name="cond" value="lacrado">
+            <button type="submit" name="comprar" value="1" class="btn-comprar" id="modalComprar">Compre agora</button>
+          </form>
+          <a class="btn-ver" id="modalVer" href="#">Ver jogo</a>
           <button type="button" class="btn-icone" id="modalCarrinho" aria-pressed="false" aria-label="Adicionar ao carrinho">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h10.2L20 7H6.2"/><circle cx="9" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg>
           </button>
-          <button type="button" class="btn-icone" id="modalFavorito" aria-pressed="false" aria-label="Salvar nos favoritos">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.5-9.3A5.2 5.2 0 0 1 12 6.4a5.2 5.2 0 0 1 9.5 4.8c-2 4.7-9.5 9.3-9.5 9.3z"/></svg>
-          </button>
+          <!-- Favoritar: grava no banco dos favoritos (pela tela do jogo) e volta para a home -->
+          <form method="post" id="modalFormFav" class="modal__form" action="<?= htmlspecialchars($paginaJogo) ?>">
+            <input type="hidden" name="id" value="">
+            <input type="hidden" name="retorno" value="home">
+            <input type="hidden" name="ancora" value="">
+            <button type="submit" name="favoritar" value="1" class="btn-icone" id="modalFavorito" aria-pressed="false" aria-label="Salvar nos favoritos" title="Favoritar">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.6c0 5.7-7.5 10.3-7.5 10.3z"/></svg>
+            </button>
+          </form>
         </div>
       </div>
     </div>
   </div>
 
 <script>
-  // Favoritos: grava no banco do projeto de favoritos e mantém cards e modal sincronizados
-  (function () {
-    var BANCO = <?= json_encode($favoritosOk) ?>;   // false = pasta de favoritos não encontrada: guarda só neste navegador
-    var API = <?= json_encode($apiFavoritos) ?>;
-    var CHAVE = "abyss_favoritos";
-    var ids = <?= json_encode(array_values($favIds)) ?>;
-    if (!BANCO) {
-      try { ids = JSON.parse(localStorage.getItem(CHAVE)) || []; } catch (e) { ids = []; }
-    }
-    var ouvintes = [];
-
-    window.Favoritos = {
-      ativo: true,
-      tem: function (id) { return ids.indexOf(id) !== -1; },
-      aoMudar: function (fn) { ouvintes.push(fn); },
-      alternar: function (id) {
-        if (!BANCO) {                   // sem a pasta de favoritos: não perde a função, guarda no navegador
-          var pos = ids.indexOf(id), ligado = pos === -1;
-          if (ligado) ids.push(id); else ids.splice(pos, 1);
-          try { localStorage.setItem(CHAVE, JSON.stringify(ids)); } catch (e) {}
-          ouvintes.forEach(function (fn) { fn(id, ligado); });
-          return Promise.resolve(ligado);
-        }
-        var dados = new FormData();
-        dados.append("acao", "alternar");
-        dados.append("id", id);
-        return fetch(API, { method: "POST", body: dados })
-          .then(function (r) { return r.json(); })
-          .then(function (r) {
-            if (!r.ok) throw new Error(r.erro || "erro");
-            ids = r.ids;
-            ouvintes.forEach(function (fn) { fn(id, r.favorito); });
-            return r.favorito;
-          });
-      }
-    };
-
-    function falhou() {
-      alert("Não foi possível atualizar os favoritos. Confira se a pasta \"favoritos\" está ao lado da pasta \"home\" e se o PHP está com o pdo_sqlite ativo.");
-    }
-    window.Favoritos.falhou = falhou;
-
-    document.querySelectorAll(".card__fav").forEach(function (btn) {
-      var id = btn.dataset.id;
-      function pintar() {
-        var on = window.Favoritos.tem(id);
-        btn.classList.toggle("ativo", on);
-        btn.setAttribute("aria-pressed", on ? "true" : "false");
-      }
-      btn.addEventListener("click", function (e) {
-        e.stopPropagation();            // não abre a tela do jogo
-        e.preventDefault();
-        window.Favoritos.alternar(id).catch(falhou);
-      });
-      btn.addEventListener("keydown", function (e) { e.stopPropagation(); });
-      window.Favoritos.aoMudar(pintar);
-      pintar();
-    });
-  })();
-</script>
-
-<script>
   // Modal de detalhes do jogo
   (function () {
+    var PAGINA_JOGO = <?= json_encode($paginaJogo) ?>;
     var BANNER  = <?= json_encode($bannerModal, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     var JOGOS   = <?= json_encode($jogos, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     var modal   = document.getElementById("modalJogo");
     var cards   = document.querySelectorAll(".card");
     var btnCarr = document.getElementById("modalCarrinho");
     var btnFav  = document.getElementById("modalFavorito");
+    var formComprar = document.getElementById("modalFormComprar");
+    var formFav     = document.getElementById("modalFormFav");
+    var linkVer     = document.getElementById("modalVer");
     var ultimo  = null;      // elemento que abriu o modal (devolve o foco ao fechar)
     var jogoAtual = -1;
-    var idAtual   = null;    // id do jogo aberto (o banner do Cyberpunk não tem id)
     var carrinho  = {};      // { indice: true }
+    var favoritos = {};
 
     function texto(id, valor) { document.getElementById(id).textContent = valor || "—"; }
 
@@ -352,7 +310,6 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
     function abrirDetalhes(j, i, origem) {
       if (!j) return;
       jogoAtual = i;
-      idAtual = j.id || null;
       ultimo = origem || null;
 
       var img = document.getElementById("modalImg");
@@ -383,8 +340,18 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
       });
 
       marcar(btnCarr, !!carrinho[i]);
-      btnFav.hidden = !idAtual || !window.Favoritos.ativo;                       // sem id (banner) não dá para favoritar
-      marcar(btnFav, !!idAtual && window.Favoritos.tem(idAtual));
+      marcar(btnFav, !!j.fav);
+
+      // Ações ligadas à loja (só jogos que existem na tela do jogo; o banner do Cyberpunk ainda não)
+      var naLoja = !!j.id;
+      formComprar.elements.id.value = j.id || "";
+      formFav.elements.id.value     = j.id || "";
+      formFav.elements.ancora.value = i >= 0 ? "jogo-" + i : "";
+      btnFav.disabled = !naLoja;
+      document.getElementById("modalComprar").disabled = !naLoja;
+      linkVer.hidden = !naLoja;
+      if (naLoja) linkVer.href = PAGINA_JOGO + "?id=" + encodeURIComponent(j.id);
+      btnFav.title = j.fav ? "Tirar dos favoritos" : "Favoritar";
 
       modal.classList.add("aberto");
       modal.setAttribute("aria-hidden", "false");
@@ -420,7 +387,6 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
     window.abrirJogo = abrir;
 
     // Os cards do catálogo abrem a tela do jogo: <tela do jogo>?id=<id do jogo>
-    var PAGINA_JOGO = <?= json_encode($paginaJogo) ?>;
 
     // "Compre agora" do banner abre o modal (o Cyberpunk ainda não existe na tela do jogo)
     document.getElementById("heroComprar").addEventListener("click", function () {
@@ -432,8 +398,12 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
         var j = JOGOS[c.dataset.indice];
         if (j && j.id) window.location.href = PAGINA_JOGO + "?id=" + encodeURIComponent(j.id);
       }
-      c.addEventListener("click", ir);
+      c.addEventListener("click", function (e) {
+        if (e.target.closest(".card__fav-form")) return;   // o coração não abre o jogo
+        ir();
+      });
       c.addEventListener("keydown", function (e) {
+        if (e.target.closest(".card__fav-form")) return;
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ir(); }
       });
     });
@@ -455,13 +425,6 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
     btnCarr.addEventListener("click", function () {
       carrinho[jogoAtual] = !carrinho[jogoAtual];
       marcar(btnCarr, carrinho[jogoAtual]);
-    });
-    btnFav.addEventListener("click", function () {
-      if (!idAtual) return;
-      window.Favoritos.alternar(idAtual).catch(window.Favoritos.falhou);
-    });
-    window.Favoritos.aoMudar(function (id, ligado) {
-      if (id === idAtual) marcar(btnFav, ligado);
     });
   })();
 </script>

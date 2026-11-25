@@ -293,3 +293,33 @@ body.modal-aberto {
   border-radius: 10px;
   background: #000000;
 }
+
+/* Ações do modal: formulários não atrapalham o alinhamento dos botões */
+.modal__form {
+  display: contents;
+}
+
+.modal__compra .btn-ver {
+  display: inline-block;
+  padding: 12px 22px;
+  border-radius: 10px;
+  background: #3a3a3c;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background .2s ease;
+}
+
+.modal__compra .btn-ver:hover {
+  background: #4a4a4d;
+}
+
+.modal__compra .btn-ver[hidden] {
+  display: none;
+}
+
+.modal__compra button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
