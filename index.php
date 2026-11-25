@@ -2,16 +2,15 @@
 require __DIR__ . '/config.php';
 include __DIR__ . "/data/jogos.php";
 
-// Favoritos (banco SQLite do projeto "favoritos"): marca o coração dos jogos já favoritados
 $favoritosIds = [];
 if (is_file($ARQ_FAVORITOS)) {
     try {
         $bancoFav = new PDO('sqlite:' . $ARQ_FAVORITOS);
         $favoritosIds = $bancoFav->query('SELECT jogo_id FROM favoritos')->fetchAll(PDO::FETCH_COLUMN);
-    } catch (Throwable $erroFav) { /* sem pdo_sqlite ou banco ainda vazio: os corações aparecem vazios */ }
+    } catch (Throwable $erroFav) {  }
 }
 
-// Vídeo do jogo: usa img/<mesmo-nome-da-imagem>.mp4 se o arquivo existir (ex.: img/elden-ring.mp4)
+
 foreach ($jogos as &$jogo) {
     $video = preg_replace('/\.[A-Za-z0-9]+$/', '.mp4', $jogo["img"]);
     $jogo["video"] = file_exists(__DIR__ . "/" . $video) ? $video : "";
@@ -19,7 +18,6 @@ foreach ($jogos as &$jogo) {
 }
 unset($jogo, $video);
 
-// Dados do banner no mesmo formato dos jogos (usado pelo botão "Compre agora" do banner)
 $bannerModal = [
     "nome"        => $banner["nome"],
     "generos"     => $banner["generos"],
@@ -40,7 +38,7 @@ foreach ($jogos as $j) {
     }
 }
 function semAcento($t) {
-    // usa mbstring se estiver ativa; senão cai para strtolower (sem derrubar o site)
+   
     $t = function_exists('mb_strtolower') ? mb_strtolower($t, 'UTF-8') : strtolower($t);
     return strtr($t, ["á"=>"a","à"=>"a","â"=>"a","ã"=>"a","é"=>"e","ê"=>"e","í"=>"i","ó"=>"o","ô"=>"o","õ"=>"o","ú"=>"u","ç"=>"c","Á"=>"a","À"=>"a","Â"=>"a","Ã"=>"a","É"=>"e","Ê"=>"e","Í"=>"i","Ó"=>"o","Ô"=>"o","Õ"=>"o","Ú"=>"u","Ç"=>"c"]);
 }
@@ -253,7 +251,7 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
 
         <div class="modal__compra">
           <span class="modal__preco" id="modalPreco"></span>
-          <!-- Compre agora: envia para a tela do jogo, que grava na biblioteca e abre a biblioteca -->
+          
           <form method="post" id="modalFormComprar" class="modal__form" action="<?= htmlspecialchars($paginaJogo) ?>">
             <input type="hidden" name="id" value="">
             <input type="hidden" name="tipo" value="fisico">
@@ -279,7 +277,7 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
   </div>
 
 <script>
-  // Modal de detalhes do jogo
+  
   (function () {
     var PAGINA_JOGO = <?= json_encode($paginaJogo) ?>;
     var BANNER  = <?= json_encode($bannerModal, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
@@ -291,9 +289,9 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
     var formComprar = document.getElementById("modalFormComprar");
     var formFav     = document.getElementById("modalFormFav");
     var linkVer     = document.getElementById("modalVer");
-    var ultimo  = null;      // elemento que abriu o modal (devolve o foco ao fechar)
+    var ultimo  = null;     
     var jogoAtual = -1;
-    var carrinho  = {};      // { indice: true }
+    var carrinho  = {};      
     var favoritos = {};
 
     function texto(id, valor) { document.getElementById(id).textContent = valor || "—"; }
@@ -316,7 +314,7 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
       img.src = j.img;
       img.alt = j.nome;
 
-      // Vídeo do jogo (se existir) fica abaixo da descrição; a capa continua sendo a imagem
+      
       var video = document.getElementById("modalVideo");
       var caixaVideo = document.getElementById("modalVideoBox");
       caixaVideo.hidden = !j.video;
@@ -342,7 +340,7 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
       marcar(btnCarr, !!carrinho[i]);
       marcar(btnFav, !!j.fav);
 
-      // Ações ligadas à loja (só jogos que existem na tela do jogo; o banner do Cyberpunk ainda não)
+      
       var naLoja = !!j.id;
       formComprar.elements.id.value = j.id || "";
       formFav.elements.id.value     = j.id || "";
@@ -370,7 +368,7 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
       if (ultimo) ultimo.focus();
     }
 
-    // O vídeo fica mais abaixo no modal: toca quando aparece e pausa quando sai de vista
+   
     var videoEl = document.getElementById("modalVideo");
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(function (itens) {
@@ -386,9 +384,7 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
 
     window.abrirJogo = abrir;
 
-    // Os cards do catálogo abrem a tela do jogo: <tela do jogo>?id=<id do jogo>
-
-    // "Compre agora" do banner abre o modal (o Cyberpunk ainda não existe na tela do jogo)
+    
     document.getElementById("heroComprar").addEventListener("click", function () {
       abrirDetalhes(BANNER, -1, this);
     });
@@ -414,7 +410,7 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
     document.addEventListener("keydown", function (e) {
       if (!modal.classList.contains("aberto")) return;
       if (e.key === "Escape") { fechar(); return; }
-      if (e.key === "Tab") {           // mantém o foco dentro do modal
+      if (e.key === "Tab") {          
         var foco = modal.querySelectorAll("button");
         var primeiro = foco[0], final = foco[foco.length - 1];
         if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); final.focus(); }

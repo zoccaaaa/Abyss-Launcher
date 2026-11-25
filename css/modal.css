@@ -294,7 +294,7 @@ body.modal-aberto {
   background: #000000;
 }
 
-/* Ações do modal: formulários não atrapalham o alinhamento dos botões */
+
 .modal__form {
   display: contents;
 }

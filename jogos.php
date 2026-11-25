@@ -7,7 +7,7 @@ $banner = [
     "img" => "img/cyberpunk-banner.jpg",
     "video" => "img/WhatsApp Video 2026-11-09 at 08.18.13.mp4",
 
-    // Detalhes mostrados no modal quando clica em "Compre agora" do banner
+    
     "nome" => "Cyberpunk 2077",
     "generos" => "RPG • Ação • Mundo aberto",
     "dev" => "CD Projekt Red",
@@ -37,4 +37,5 @@ $jogos = [
     ["nome" => "Hollow Knight: Silksong", "generos" => "Metroidvania • Aventura • Indie", "preco" => "R$ 59,99", "img" => "img/silksong.jpg", "dev" => "Team Cherry", "ano" => "2025", "plataformas" => "PC • Switch • PS5 • Xbox", "sinopse" => "Hornet é levada ao reino de Pharloom e precisa subir até o topo para entender seu destino. Mais velocidade, novos inimigos e um mundo cheio de segredos."],
     ["nome" => "JoJo's Bizarre Adventure: All-Star Battle R", "generos" => "Luta • Anime • Ação", "preco" => "R$ 199,90", "img" => "img/jojo-asbr.jpg", "dev" => "CyberConnect2", "ano" => "2022", "plataformas" => "PC • PS4 • PS5 • Xbox • Switch", "sinopse" => "Um elenco enorme de personagens de toda a saga JoJo em lutas 3D com os Stands. Muitos modos e fiel ao mangá."],
     ["nome" => "The First Berserker: Khazan", "generos" => "RPG • Ação • Soulslike", "preco" => "R$ 229,90", "img" => "img/khazan.jpg", "dev" => "Round8 Studio", "ano" => "2025", "plataformas" => "PC • PS5 • Xbox Series", "sinopse" => "Khazan, um ex-general traído, busca vingança em um RPG de ação soulslike, com combate intenso e foco em esquiva e contra-ataque."],
+    
 ];
