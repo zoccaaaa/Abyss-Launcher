@@ -5,7 +5,7 @@ require __DIR__ . '/db.php';
 $e     = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 $moeda = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
 
-// Ordenação (links, sem JavaScript)
+
 $ordens = ['recentes' => 'Mais recentes', 'nome' => 'A–Z', 'preco' => 'Menor preço'];
 $ordem  = $_GET['ordem'] ?? 'recentes';
 if (!isset($ordens[$ordem])) $ordem = 'recentes';
@@ -16,7 +16,7 @@ $erroBanco = '';
 try {
   $pdo = bancoFavoritos();
 
-  // Tirar dos favoritos (formulário, sem JavaScript)
+ 
   if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['remover'])) {
     $pdo->prepare('DELETE FROM favoritos WHERE jogo_id = ?')->execute([(string)$_POST['remover']]);
     header('Location: index.php?ordem=' . urlencode($ordem));
