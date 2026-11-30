@@ -1,3 +1,4 @@
+
 <?php session_start(); ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -238,5 +239,4 @@
     <?php
     require './view/footer.php';
     ?>
-</body>
-</html>
+
