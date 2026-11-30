@@ -16,7 +16,7 @@ $erroBanco = '';
 try {
   $pdo = bancoFavoritos();
 
- 
+
   if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['remover'])) {
     $pdo->prepare('DELETE FROM favoritos WHERE jogo_id = ?')->execute([(string)$_POST['remover']]);
     header('Location: index.php?ordem=' . urlencode($ordem));

@@ -16,7 +16,7 @@ body{
   }
 }
 
-/* ---------- topo ---------- */
+
 .fav-hero{
   position: relative;
   overflow: hidden;
@@ -140,7 +140,7 @@ body{
   }
 }
 
-/* ---------- cards ---------- */
+
 .fav-grid{
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
