@@ -34,14 +34,19 @@ $fotoCabecalho = !$fotoCabecalhoPadrao ? './' . ltrim($usuarioCabecalho['foto_pe
 $paginaAtual = basename($_SERVER['PHP_SELF'] ?? '');
 
 
-$baseJogoBusca = $paginaJogo ?? $URL_JOGO ?? './jogo.php';
+$baseJogoBusca = $paginaJogo ?? './jogo.php';
 $sepBusca = strpos($baseJogoBusca, '?') === false ? '?' : '&';
 
 
 $catalogoBusca = $jogos ?? null;
 if (!is_array($catalogoBusca)) {
     $arquivoJogosBusca = __DIR__ . '/../data/jogos.php';
-    $catalogoBusca = file_exists($arquivoJogosBusca) ? require $arquivoJogosBusca : [];
+    $catalogoBusca = file_exists($arquivoJogosBusca)
+        ? (static function ($arquivo) {
+            include $arquivo;
+            return isset($jogos) && is_array($jogos) ? $jogos : [];
+        })($arquivoJogosBusca)
+        : [];
 }
 
 
@@ -63,9 +68,9 @@ foreach ($catalogoBusca as $slugBusca => $itemBusca) {
 
     $itensBusca[] = [
         "id"      => $slugBusca,
-        "nome"    => $nomeBusca,
-        "generos" => $generosBusca,
-        "preco"   => $precoBusca,
+        "nome"    => (string) $nomeBusca,
+        "generos" => (string) $generosBusca,
+        "preco"   => (string) $precoBusca,
         "img"     => trim((string)($itemBusca["img"] ?? $itemBusca["imagem"] ?? "")),
         "url"     => $baseJogoBusca . $sepBusca . "id=" . urlencode((string)($itemBusca["id"] ?? $slugBusca)),
     ];
