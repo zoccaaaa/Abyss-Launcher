@@ -1,11 +1,12 @@
 <?php
 
-$URL_HOME = "../home/index.php";
-$URL_JOGO = "../jogo/index.php";   
-$DIR_JOGO = "../jogo/";            
-$URL_FAVORITOS = "../favoritos/index.php";
-$paginaJogo       = "../jogo/index.php";
-$paginaBiblioteca = "../biblioteca/index.php";
-$paginaFavoritos = "../favoritos/index.php";
+$URL_HOME = "./index.php";
+$URL_JOGO = "./jogo.php";
+$DIR_JOGO = "./";
+$URL_FAVORITOS = "./favoritos.php";
+$URL_BIBLIOTECA = "./biblioteca.php";
+$paginaJogo = "./jogo.php";
+$paginaBiblioteca = "./biblioteca.php";
+$paginaFavoritos = "./favoritos.php";
 
-$ARQ_FAVORITOS = __DIR__ . "/../favoritos/data/favoritos.sqlite";
+$ARQ_FAVORITOS = __DIR__ . "/data/favoritos.json";
