@@ -678,9 +678,20 @@ body {
   padding: 2px 2px 10px;
 }
 
+.favorite-profile-game {
+  flex: 0 0 150px;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.favorite-profile-game:hover span {
+  color: #c6a4e6;
+}
+
 .game-list img {
   width: 150px;
-  flex: 0 0 150px;
   aspect-ratio: 2 / 3;
   object-fit: cover;
   display: block;
@@ -688,6 +699,34 @@ body {
   border: 1px solid #ffffff1c;
   border-radius: 10px;
   box-shadow: 0 8px 18px #0005;
+}
+
+.favorite-profile-game span {
+  display: block;
+  margin-top: 7px;
+  overflow-wrap: anywhere;
+}
+
+.favorites-empty {
+  padding: 12px 0;
+  color: #aaa;
+  font-size: 13px;
+}
+
+.address-section {
+  margin-top: 30px;
+  padding-top: 24px;
+  border-top: 1px solid #333;
+}
+
+.address-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+
+.address-fields .form-field {
+  min-width: 0;
 }
 
 .edit-profile h2 {
@@ -897,7 +936,14 @@ body {
 
   .game-list img {
     width: 120px;
+  }
+
+  .favorite-profile-game {
     flex-basis: 120px;
+  }
+
+  .address-fields {
+    grid-template-columns: 1fr;
   }
 }
 

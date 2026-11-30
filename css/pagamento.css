@@ -81,3 +81,9 @@ body { min-height: 100vh; background: #191818; color: #f5f5f5; font-family: 'Pop
 .painel-pix .cartao-qr { width: min(100%, 380px); }
 .painel-pix .voltar-checkout { margin-top: 16px; }
 @media (max-width: 760px) { .painel-pix { min-height: 520px; } }
+.resumo-pagamento{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;width:min(100%,380px);margin-bottom:18px;padding:14px 16px;border:1px solid #39353e;border-radius:10px;background:#1b191d;text-align:left;}
+.resumo-pagamento span{color:#c2bec5;font-size:11px;}
+.resumo-pagamento strong{grid-column:1/-1;display:flex;justify-content:space-between;margin-top:3px;padding-top:10px;border-top:1px solid #48434c;color:#e3c3f1;font-size:15px;}
+.erro-pagamento{margin:0 0 12px;padding:12px 15px;border:1px solid #795844;border-radius:9px;background:#30251d;color:#f0d7b6;font-size:12px;}
+.erro-pagamento a{color:#e0b9f1;text-underline-offset:3px;}
+.botao-simular:disabled{cursor:not-allowed;opacity:.5;transform:none;box-shadow:none;}

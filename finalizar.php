@@ -1,6 +1,36 @@
 <?php
 require './data/auth.php';
+require_once __DIR__ . '/data/inventario.php';
+require_once __DIR__ . '/data/carrinho.php';
+inventarioSemear($conn);
 
+$itensCarrinho = is_array($_SESSION['carrinho'] ?? null) ? $_SESSION['carrinho'] : [];
+if (!$itensCarrinho) {
+    header('Location: ./Carrinho-nv.php');
+    exit;
+}
+
+$consultaPerfil = $conn->prepare('SELECT cep FROM usuarios WHERE id_usuario=? LIMIT 1');
+$consultaPerfil->bind_param('i', $_SESSION['usuario_id']);
+$consultaPerfil->execute();
+$cepPerfil = (string) ($consultaPerfil->get_result()->fetch_assoc()['cep'] ?? '');
+$resumo = carrinhoResumo($itensCarrinho, $_SESSION['cupom'] ?? null, $cepPerfil);
+$errosEstoque = [];
+
+foreach ($itensCarrinho as $item) {
+    $linha = inventarioBuscar($conn, (string) ($item['id'] ?? ''));
+    $estoque = !$linha || (int) $linha['ativo'] !== 1
+        ? 0
+        : (($item['tipo'] ?? '') === 'digital'
+            ? (int) $linha['estoque_online']
+            : (int) $linha['estoque_fisico']);
+    if ($estoque < (int) ($item['qtd'] ?? 0)) {
+        $errosEstoque[] = (string) ($item['titulo'] ?? 'Um dos jogos') . ' está sem estoque suficiente.';
+    }
+}
+
+$podeContinuar = !$errosEstoque && $resumo['frete'] !== null;
+$e = static fn ($valor): string => htmlspecialchars((string) $valor, ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -21,67 +51,75 @@ require './data/auth.php';
             <div>
                 <p class="caminho">Carrinho <span aria-hidden="true">›</span> Finalizar pedido</p>
                 <h1>Finalizar pedido</h1>
-                <p class="subtitulo">Confira seu jogo e escolha como deseja pagar.</p>
+                <p class="subtitulo">Confira os itens, o endereço e o valor antes de pagar.</p>
             </div>
             <a class="voltar-carrinho" href="./Carrinho-nv.php">Voltar ao carrinho</a>
         </div>
 
+        <?php foreach ($errosEstoque as $erroEstoque): ?>
+            <p class="aviso-checkout" role="alert"><?= $e($erroEstoque) ?> <a href="./Carrinho-nv.php">Revise o carrinho</a>.</p>
+        <?php endforeach; ?>
+
+        <?php if ($resumo['frete'] === null): ?>
+            <p class="aviso-checkout" role="alert">Cadastre um CEP válido no seu <a href="./perfil.php#editar-perfil">perfil</a> para calcular o frete dos itens físicos.</p>
+        <?php endif; ?>
+
         <div class="checkout">
             <section class="itens-pedido" aria-labelledby="titulo-itens">
                 <div class="titulo-secao">
-                    <h2 id="titulo-itens">Itens</h2>
-                    <span>1 produto</span>
+                    <h2 id="titulo-itens">Itens do pedido</h2>
+                    <span><?= count($itensCarrinho) ?> <?= count($itensCarrinho) === 1 ? 'produto' : 'produtos' ?></span>
                 </div>
 
-                <article class="item-checkout">
-                    <img src="./imagens/God Of War.png" alt="Capa de God of War Ragnarök">
-                    <div class="dados-item">
-                        <p class="rotulo-item">Jogo para PlayStation</p>
-                        <h3>God of War Ragnarök</h3>
-                        <span class="tipo-midia"><span aria-hidden="true"></span>Mídia digital</span>
-                        <p class="preco-item">R$ 139,90</p>
-                    </div>
-                    <span class="quantidade-item">Qtd. 1</span>
-                </article>
+                <?php foreach ($itensCarrinho as $item): ?>
+                    <?php
+                    $imagem = trim((string) ($item['imagem'] ?? ''));
+                    $fisico = ($item['tipo'] ?? '') === 'fisico';
+                    ?>
+                    <article class="item-checkout">
+                        <img src="<?= $e($imagem !== '' ? $imagem : './imagens/logo.png') ?>" alt="Capa de <?= $e($item['titulo'] ?? 'jogo') ?>">
+                        <div class="dados-item">
+                            <p class="rotulo-item"><?= $fisico ? 'Mídia física' : 'Código digital' ?> · <?= $e($item['plataforma'] ?? '') ?></p>
+                            <h3><?= $e($item['titulo'] ?? 'Jogo') ?></h3>
+                            <?php if (!empty($item['condicao'])): ?><span class="tipo-midia"><?= $e($item['condicao']) ?></span><?php endif; ?>
+                            <p class="preco-item"><?= carrinhoDinheiro((float) ($item['preco'] ?? 0) * max(1, (int) ($item['qtd'] ?? 1))) ?></p>
+                        </div>
+                        <span class="quantidade-item">Qtd. <?= max(1, (int) ($item['qtd'] ?? 1)) ?></span>
+                    </article>
+                <?php endforeach; ?>
 
-                <section class="pagamento" aria-labelledby="titulo-pagamento">
+                <section class="pagamento" aria-labelledby="titulo-endereco">
                     <div class="titulo-secao">
-                        <h2 id="titulo-pagamento">Forma de pagamento</h2>
-                        <span>Única opção</span>
+                        <h2 id="titulo-endereco">Entrega</h2>
+                        <span><?= $resumo['frete'] === 0.0 ? 'Somente digital' : 'Calculada pelo CEP' ?></span>
                     </div>
-                    <label class="opcao-pix">
-                        <input type="radio" name="pagamento" value="pix" checked>
-                        <span class="icone-pix"><img src="./imagens/pix.png" alt="Logo PIX"></span>
-                        <span class="texto-pix"><strong>PIX</strong><small>Aprovação rápida e pagamento seguro</small></span>
-                        <span class="pix-selecionado" aria-hidden="true"><span></span></span>
-                    </label>
-                    <p class="aviso-pix">O código PIX será apresentado após a confirmação do pedido.</p>
+                    <?php if ($resumo['frete'] === 0.0): ?>
+                        <p class="endereco-checkout">Seus itens são digitais. Não há cobrança de frete.</p>
+                    <?php else: ?>
+                        <p class="endereco-checkout">CEP do perfil: <strong><?= $e(preg_replace('/^(\d{5})(\d{3})$/', '$1-$2', preg_replace('/\D/', '', $cepPerfil))) ?></strong></p>
+                        <p class="endereco-checkout">Frete estimado para essa faixa de CEP: <strong><?= carrinhoDinheiro((float) $resumo['frete']) ?></strong></p>
+                        <a class="editar-endereco" href="./perfil.php#editar-perfil">Atualizar endereço do perfil</a>
+                    <?php endif; ?>
                 </section>
             </section>
 
             <aside class="resumo-pedido" aria-labelledby="titulo-resumo">
                 <h2 id="titulo-resumo">Resumo do pedido</h2>
-                <article class="resumo-item">
-                    <img src="./imagens/God Of War.png" alt="">
-                    <div>
-                        <h3>God of War Ragnarök</h3>
-                        <p>Mídia digital · 1 unidade</p>
-                    </div>
-                    <strong>R$ 139,90</strong>
-                </article>
-
                 <dl class="valores-pedido">
-                    <div><dt>Subtotal</dt><dd>R$ 139,90</dd></div>
-                    <div><dt>Frete</dt><dd class="frete-valor">R$ 0,00</dd></div>
-                    <div><dt>Desconto</dt><dd>R$ 0,00</dd></div>
+                    <div><dt>Subtotal</dt><dd><?= carrinhoDinheiro($resumo['subtotal']) ?></dd></div>
+                    <div><dt>Desconto<?= $resumo['cupom_aplicado'] ? ' · alice10' : '' ?></dt><dd><?= carrinhoDinheiro($resumo['desconto']) ?></dd></div>
+                    <div><dt>Frete</dt><dd><?= $resumo['frete'] === null ? 'CEP necessário' : carrinhoDinheiro($resumo['frete']) ?></dd></div>
                 </dl>
 
-                <div class="total-pedido"><span>Total a pagar</span><strong>R$ 139,90</strong></div>
-                <a class="confirmar-pedido" href="./pagamento.php">Ir para pagamento <span aria-hidden="true">›</span></a>
+                <div class="total-pedido"><span>Total a pagar</span><strong><?= carrinhoDinheiro($resumo['total']) ?></strong></div>
+                <?php if ($podeContinuar): ?>
+                    <a class="confirmar-pedido" href="./pagamento.php">Ir para pagamento <span aria-hidden="true">›</span></a>
+                <?php else: ?>
+                    <a class="confirmar-pedido checkout-indisponivel" href="<?= $resumo['frete'] === null ? './perfil.php#editar-perfil' : './Carrinho-nv.php' ?>">Corrigir antes de continuar</a>
+                <?php endif; ?>
                 <p class="nota-seguranca"><span aria-hidden="true">◇</span> Seus dados são protegidos durante toda a compra.</p>
             </aside>
         </div>
     </main>
-
 </body>
 </html>

@@ -478,4 +478,46 @@ body {
         animation-duration: .01ms !important;
         animation-iteration-count: 1 !important;
     }
+
+    .aviso-checkout {
+        margin: 0 0 14px;
+        padding: 12px 15px;
+        border: 1px solid #795844;
+        border-radius: 9px;
+        background: #30251d;
+        color: #f0d7b6;
+        font-size: 12px;
+    }
+
+    .aviso-checkout a,
+    .editar-endereco {
+        color: #e0b9f1;
+        text-underline-offset: 3px;
+    }
+
+    .endereco-checkout {
+        margin-top: 9px;
+        color: #c2bec5;
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    .endereco-checkout strong {
+        color: #fff;
+    }
+
+    .editar-endereco {
+        display: inline-block;
+        margin-top: 8px;
+        font-size: 11px;
+    }
+
+    .checkout-indisponivel {
+        background: #57515c;
+        color: #e3dfe7;
+    }
+
+    .checkout-indisponivel:hover {
+        background: #6a6270;
+    }
 }

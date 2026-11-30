@@ -1,15 +1,17 @@
 <?php
 require_once __DIR__ . '/../db.php';
+require_once __DIR__ . '/conexao.php';
+require_once __DIR__ . '/inventario.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
 try {
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['ids'])) {
         $ids = array_values(array_map(
-            static fn ($favorito) => (string) ($favorito['jogo_id'] ?? ''),
+            static fn ($favorito) => inventarioSlugCanonico((string) ($favorito['jogo_id'] ?? '')),
             lerFavoritos()
         ));
-        echo json_encode(['ids' => $ids], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['ids' => array_values(array_unique(array_filter($ids)))], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -25,14 +27,16 @@ try {
         echo json_encode(['erro' => 'Jogo inválido.']);
         exit;
     }
+    $idJogo = inventarioSlugCanonico($idJogo);
 
     $catalogo = (static function (): array {
         include __DIR__ . '/jogos.php';
         return isset($jogos) && is_array($jogos) ? $jogos : [];
     })();
+    $catalogo = inventarioMesclarCatalogo($catalogo, $conn);
     $jogo = null;
     foreach ($catalogo as $item) {
-        if (($item['id'] ?? null) === $idJogo) {
+        if (inventarioSlugCanonico((string) ($item['id'] ?? '')) === $idJogo) {
             $jogo = $item;
             break;
         }
@@ -45,11 +49,15 @@ try {
     }
 
     $resultado = alterarFavoritos(static function (array $favoritos) use ($idJogo, $jogo): array {
+        $removido = false;
         foreach ($favoritos as $indice => $favorito) {
-            if (($favorito['jogo_id'] ?? '') === $idJogo) {
+            if (inventarioSlugCanonico((string) ($favorito['jogo_id'] ?? '')) === $idJogo) {
                 unset($favoritos[$indice]);
-                return ['itens' => array_values($favoritos), 'resultado' => false];
+                $removido = true;
             }
+        }
+        if ($removido) {
+            return ['itens' => array_values($favoritos), 'resultado' => false];
         }
 
         $preco = null;

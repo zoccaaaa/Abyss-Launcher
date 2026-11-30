@@ -1,21 +1,49 @@
 
 <?php
+session_start();
 require __DIR__ . '/config.php';
 include __DIR__ . "/data/jogos.php";
+require_once __DIR__ . '/data/conexao.php';
+require_once __DIR__ . '/data/inventario.php';
+require_once __DIR__ . '/db.php';
+$jogos = inventarioMesclarCatalogo($jogos, $conn);
+$linhaBanner = inventarioBuscar($conn, inventarioSlugCanonico((string) ($banner['id'] ?? '')));
+if (!$linhaBanner || (int) $linhaBanner['ativo'] !== 1) {
+    $jogoAlternativo = reset($jogos);
+    if ($jogoAlternativo) {
+        $banner = [
+            'id' => $jogoAlternativo['id'],
+            'titulo' => $jogoAlternativo['nome'],
+            'descricao' => $jogoAlternativo['sinopse'],
+            'preco' => $jogoAlternativo['preco'],
+            'img' => $jogoAlternativo['img'],
+            'video' => $jogoAlternativo['video'] ?? '',
+            'nome' => $jogoAlternativo['nome'],
+            'generos' => $jogoAlternativo['generos'],
+            'dev' => $jogoAlternativo['dev'],
+            'ano' => $jogoAlternativo['ano'],
+            'plataformas' => $jogoAlternativo['plataformas'],
+            'sinopse' => $jogoAlternativo['sinopse'],
+        ];
+    }
+}
 
 $favoritosIds = [];
-if (is_file($ARQ_FAVORITOS)) {
-    try {
-        $bancoFav = new PDO('sqlite:' . $ARQ_FAVORITOS);
-        $favoritosIds = $bancoFav->query('SELECT jogo_id FROM favoritos')->fetchAll(PDO::FETCH_COLUMN);
-    } catch (Throwable $erroFav) {  }
+foreach (lerFavoritos() as $favorito) {
+    if (!is_array($favorito)) {
+        continue;
+    }
+    $idFavorito = trim((string) ($favorito['jogo_id'] ?? ''));
+    if ($idFavorito !== '') {
+        $favoritosIds[inventarioSlugCanonico($idFavorito)] = true;
+    }
 }
 
 
 foreach ($jogos as &$jogo) {
     $video = preg_replace('/\.[A-Za-z0-9]+$/', '.mp4', $jogo["img"]);
     $jogo["video"] = file_exists(__DIR__ . "/" . $video) ? $video : "";
-    $jogo["fav"]   = !empty($jogo["id"]) && in_array($jogo["id"], $favoritosIds, true);
+    $jogo["fav"]   = !empty($jogo["id"]) && isset($favoritosIds[inventarioSlugCanonico($jogo["id"])]);
 }
 unset($jogo, $video);
 
@@ -52,6 +80,7 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Catálogo de Jogos</title>
+  <link rel="icon" type="image/png" href="./imagens/logo.png">
   <link rel="stylesheet" href="css/catalogo.css">
   <link rel="stylesheet" href="css/header.css">
   <link rel="stylesheet" href="css/footer.css">
@@ -107,13 +136,19 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
       <?php foreach ($jogos as $i => $j) { ?>
         <article class="card" id="jogo-<?= $i ?>" data-indice="<?= $i ?>" tabindex="0" role="link" data-generos="<?= htmlspecialchars(str_replace(" • ", "|", $j["generos"])) ?>">
           <img src="<?= $j["img"] ?>" alt="<?= $j["nome"] ?>">
-          <?php if (!empty($j["id"])): $ehFav = in_array($j["id"], $favoritosIds, true); ?>
-          
-          <form method="post" action="<?= htmlspecialchars($paginaJogo . '?id=' . urlencode($j["id"])) ?>" class="card__fav-form">
-            <input type="hidden" name="retorno" value="home">
-            <input type="hidden" name="ancora" value="jogo-<?= $i ?>">
-            <button type="submit" name="favoritar" value="1" class="card__fav<?= $ehFav ? ' on' : '' ?>" title="<?= $ehFav ? 'Tirar dos favoritos' : 'Favoritar' ?>" aria-label="<?= $ehFav ? 'Tirar dos favoritos' : 'Favoritar' ?>"><?= $ehFav ? '♥' : '♡' ?></button>
-          </form>
+          <?php if (!empty($j["id"])):
+            $idFavoritoCanonico = inventarioSlugCanonico($j["id"]);
+            $ehFav = isset($favoritosIds[$idFavoritoCanonico]);
+          ?>
+          <button type="button" class="card__fav<?= $ehFav ? ' on' : '' ?>"
+            data-favorito-id="<?= htmlspecialchars($idFavoritoCanonico, ENT_QUOTES, 'UTF-8') ?>"
+            title="<?= $ehFav ? 'Remover dos favoritos' : 'Favoritar' ?>"
+            aria-label="<?= $ehFav ? 'Remover dos favoritos' : 'Favoritar' ?>"
+            aria-pressed="<?= $ehFav ? 'true' : 'false' ?>">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/>
+            </svg>
+          </button>
           <?php endif; ?>
           <div class="card__corpo">
             <h3 class="card__nome"><?= $j["nome"] ?></h3>
@@ -254,16 +289,22 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
         <div class="modal__compra">
           <span class="modal__preco" id="modalPreco"></span>
           
-          <form method="post" id="modalFormComprar" class="modal__form" action="<?= htmlspecialchars($paginaJogo) ?>">
+          <form method="get" id="modalFormComprar" class="modal__form" action="<?= htmlspecialchars($paginaJogo) ?>">
             <input type="hidden" name="id" value="">
             <input type="hidden" name="tipo" value="fisico">
             <input type="hidden" name="cond" value="lacrado">
             <button type="submit" name="comprar" value="1" class="btn-comprar" id="modalComprar">Compre agora</button>
           </form>
           <a class="btn-ver" id="modalVer" href="#">Ver jogo</a>
-          <button type="button" class="btn-icone" id="modalCarrinho" aria-pressed="false" aria-label="Adicionar ao carrinho">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h10.2L20 7H6.2"/><circle cx="9" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg>
-          </button>
+          <form method="post" id="modalFormCarrinho" class="modal__form" action="<?= htmlspecialchars($paginaJogo) ?>">
+            <input type="hidden" name="id" value="">
+            <input type="hidden" name="tipo" value="fisico">
+            <input type="hidden" name="cond" value="lacrado">
+            <input type="hidden" name="plat" value="">
+            <button type="submit" name="carrinho" value="1" class="btn-icone" id="modalCarrinho" aria-label="Adicionar ao carrinho">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h10.2L20 7H6.2"/><circle cx="9" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg>
+            </button>
+          </form>
           <!-- Favoritar: grava no banco dos favoritos (pela tela do jogo) e volta para a home -->
           <form method="post" id="modalFormFav" class="modal__form" action="<?= htmlspecialchars($paginaJogo) ?>">
             <input type="hidden" name="id" value="">
@@ -284,19 +325,80 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
     var PAGINA_JOGO = <?= json_encode($paginaJogo) ?>;
     var BANNER  = <?= json_encode($bannerModal, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     var JOGOS   = <?= json_encode($jogos, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    var ALIASES_FAVORITOS = <?= json_encode(inventarioAliases(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     var modal   = document.getElementById("modalJogo");
     var cards   = document.querySelectorAll(".card");
     var btnCarr = document.getElementById("modalCarrinho");
     var btnFav  = document.getElementById("modalFavorito");
     var formComprar = document.getElementById("modalFormComprar");
+    var formCarrinho = document.getElementById("modalFormCarrinho");
     var formFav     = document.getElementById("modalFormFav");
     var linkVer     = document.getElementById("modalVer");
     var ultimo  = null;     
     var jogoAtual = -1;
-    var carrinho  = {};      
     var favoritos = {};
 
     function texto(id, valor) { document.getElementById(id).textContent = valor || "—"; }
+
+    function normalizarIdFavorito(id) {
+      return ALIASES_FAVORITOS[id] || id;
+    }
+
+    function aplicarFavorito(id, favoritado) {
+      id = normalizarIdFavorito(id);
+      JOGOS.forEach(function (jogo) {
+        if (normalizarIdFavorito(jogo.id || "") === id) jogo.fav = favoritado;
+      });
+      document.querySelectorAll("[data-favorito-id]").forEach(function (botao) {
+        if (normalizarIdFavorito(botao.dataset.favoritoId) !== id) return;
+        botao.classList.toggle("on", favoritado);
+        botao.setAttribute("aria-pressed", favoritado ? "true" : "false");
+        botao.setAttribute("aria-label", favoritado ? "Remover dos favoritos" : "Favoritar");
+        botao.title = favoritado ? "Remover dos favoritos" : "Favoritar";
+      });
+      if (jogoAtual >= 0 && normalizarIdFavorito(JOGOS[jogoAtual].id || "") === id) {
+        marcar(btnFav, favoritado);
+        btnFav.title = favoritado ? "Remover dos favoritos" : "Favoritar";
+        btnFav.setAttribute("aria-label", btnFav.title);
+      }
+    }
+
+    async function alternarFavorito(botao) {
+      var id = normalizarIdFavorito(botao.dataset.favoritoId || "");
+      if (!id) return;
+
+      var botoesDoJogo = Array.prototype.filter.call(
+        document.querySelectorAll("[data-favorito-id]"),
+        function (item) { return normalizarIdFavorito(item.dataset.favoritoId) === id; }
+      );
+      botoesDoJogo.forEach(function (item) { item.disabled = true; });
+      try {
+        var resposta = await fetch("./data/favoritos_api.php", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+          body: new URLSearchParams({ id: id })
+        });
+        var dados = await resposta.json();
+        if (!resposta.ok || typeof dados.favoritado !== "boolean") {
+          throw new Error(dados.erro || "Resposta inválida ao atualizar favoritos.");
+        }
+        aplicarFavorito(id, dados.favoritado);
+      } catch (erro) {
+        console.error("Falha ao atualizar favoritos:", erro);
+        window.alert("Não foi possível atualizar os favoritos. Tente novamente.");
+      } finally {
+        botoesDoJogo.forEach(function (item) { item.disabled = false; });
+      }
+    }
+
+    async function carregarFavoritos() {
+      var resposta = await fetch("./data/favoritos_api.php?ids=1");
+      var dados = await resposta.json();
+      if (!resposta.ok || !Array.isArray(dados.ids)) {
+        throw new Error(dados.erro || "Resposta inválida ao carregar favoritos.");
+      }
+      dados.ids.forEach(function (id) { aplicarFavorito(String(id), true); });
+    }
 
     function marcar(btn, ligado) {
       btn.classList.toggle("ativo", ligado);
@@ -339,15 +441,17 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
         generos.appendChild(tag);
       });
 
-      marcar(btnCarr, !!carrinho[i]);
       marcar(btnFav, !!j.fav);
 
       
       var naLoja = !!j.id;
       formComprar.elements.id.value = j.id || "";
+      formCarrinho.elements.id.value = j.id || "";
+      formCarrinho.elements.plat.value = (j.plataformas || "").split(" • ")[0] || "";
       formFav.elements.id.value     = j.id || "";
       formFav.elements.ancora.value = i >= 0 ? "jogo-" + i : "";
       btnFav.disabled = !naLoja;
+      btnCarr.disabled = !naLoja;
       document.getElementById("modalComprar").disabled = !naLoja;
       linkVer.hidden = !naLoja;
       if (naLoja) linkVer.href = PAGINA_JOGO + "?id=" + encodeURIComponent(j.id);
@@ -386,6 +490,17 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
 
     window.abrirJogo = abrir;
 
+    document.addEventListener("click", function (e) {
+      var botao = e.target.closest("[data-favorito-id]");
+      if (!botao) return;
+      e.preventDefault();
+      alternarFavorito(botao);
+    });
+
+    carregarFavoritos().catch(function (erro) {
+      console.error("Falha ao carregar favoritos:", erro);
+      window.alert("Não foi possível carregar os favoritos.");
+    });
     
     document.getElementById("heroComprar").addEventListener("click", function () {
       abrirDetalhes(BANNER, -1, this);
@@ -397,11 +512,11 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
         if (j && j.id) window.location.href = PAGINA_JOGO + "?id=" + encodeURIComponent(j.id);
       }
       c.addEventListener("click", function (e) {
-        if (e.target.closest(".card__fav-form")) return; 
+        if (e.target.closest(".card__fav")) return;
         ir();
       });
       c.addEventListener("keydown", function (e) {
-        if (e.target.closest(".card__fav-form")) return;
+        if (e.target.closest(".card__fav")) return;
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ir(); }
       });
     });
@@ -420,10 +535,6 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
       }
     });
 
-    btnCarr.addEventListener("click", function () {
-      carrinho[jogoAtual] = !carrinho[jogoAtual];
-      marcar(btnCarr, carrinho[jogoAtual]);
-    });
   })();
 </script>
 

@@ -1,5 +1,7 @@
 <?php
 require './data/auth.php';
+require_once __DIR__ . '/data/inventario.php';
+inventarioSemear($conn);
 
 if (empty($_SESSION['csrf_painel'])) {
     $_SESSION['csrf_painel'] = bin2hex(random_bytes(32));
@@ -9,6 +11,143 @@ function painelTamanhoTexto(string $texto): int
 {
     return function_exists('mb_strlen') ? mb_strlen($texto, 'UTF-8') : strlen($texto);
 }
+
+$feedbackProdutos = $_SESSION['feedback_produtos'] ?? '';
+unset($_SESSION['feedback_produtos']);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['acao'] ?? '', ['criar_jogo', 'atualizar_estoque', 'atualizar_preco', 'alternar_ativo', 'alternar_destaque'], true)) {
+    $csrfRecebido = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
+    if (!hash_equals($_SESSION['csrf_painel'], $csrfRecebido)) {
+        $_SESSION['feedback_produtos'] = 'Sua sessão expirou. Atualize a página e tente novamente.';
+    } else {
+        $acaoProduto = (string) $_POST['acao'];
+
+        if ($acaoProduto === 'criar_jogo') {
+            $nome = is_string($_POST['nome'] ?? null) ? trim($_POST['nome']) : '';
+            $marca = is_string($_POST['marca'] ?? null) ? trim($_POST['marca']) : '';
+            $genero = is_string($_POST['categoria'] ?? null) ? trim($_POST['categoria']) : '';
+            $imagem = is_string($_POST['imagem'] ?? null) ? trim($_POST['imagem']) : '';
+            $descricao = is_string($_POST['descricao'] ?? null) ? trim($_POST['descricao']) : '';
+            $plataformas = is_string($_POST['plataformas'] ?? null) ? trim($_POST['plataformas']) : '';
+            $precoBruto = is_string($_POST['preco'] ?? null) ? trim($_POST['preco']) : '';
+            $preco = filter_var($precoBruto, FILTER_VALIDATE_FLOAT);
+            $destaque = ($_POST['destaque'] ?? null) === '1' ? 1 : 0;
+            $imagemValida = $imagem === ''
+                || filter_var($imagem, FILTER_VALIDATE_URL) !== false
+                || (preg_match('~^(?:\\./)?(?:img|imagens|uploads)/[A-Za-z0-9._%/ -]+$~', $imagem) === 1 && strpos($imagem, '..') === false);
+
+            if ($nome === '' || $marca === '' || $genero === '' || $preco === false || $preco <= 0) {
+                $_SESSION['feedback_produtos'] = 'Informe nome, marca, categoria e um preço maior que zero.';
+            } elseif (painelTamanhoTexto($nome) > 100 || painelTamanhoTexto($marca) > 100 || painelTamanhoTexto($genero) > 255 || painelTamanhoTexto($descricao) > 5000 || painelTamanhoTexto($plataformas) > 255 || strlen($imagem) > 255 || !$imagemValida) {
+                $_SESSION['feedback_produtos'] = 'Um dos campos excede o limite ou a imagem informada não é válida.';
+            } else {
+                $slug = inventarioGerarSlug($nome);
+                $slugBase = $slug;
+                $sufixo = 2;
+                $verificarSlug = $conn->prepare('SELECT id_jogo FROM jogos WHERE slug=? LIMIT 1');
+                while ($slug !== '') {
+                    $verificarSlug->bind_param('s', $slug);
+                    $verificarSlug->execute();
+                    if (!$verificarSlug->get_result()->fetch_assoc()) {
+                        break;
+                    }
+                    $slug = $slugBase . '-' . $sufixo++;
+                }
+
+                $categoriaQuery = $conn->prepare('SELECT id_categoria FROM categorias WHERE nome=? LIMIT 1');
+                $nomeCategoriaJogo = 'Jogos';
+                $categoriaQuery->bind_param('s', $nomeCategoriaJogo);
+                $categoriaQuery->execute();
+                $categoriaLinha = $categoriaQuery->get_result()->fetch_assoc();
+
+                if ($slug === '' || !$categoriaLinha) {
+                    $_SESSION['feedback_produtos'] = 'Não foi possível preparar o cadastro do jogo.';
+                } else {
+                    $idCategoriaJogo = (int) $categoriaLinha['id_categoria'];
+                    $estoqueInicial = 50;
+                    $precoFisico = (float) $preco;
+                    $precoOnline = (float) $preco;
+                    $inserirJogo = $conn->prepare(
+                        'INSERT INTO jogos
+                        (id_categoria, nome, estoque, preco, imagem, slug, marca, genero, descricao, plataformas,
+                         ativo, destaque, estoque_online, estoque_fisico, preco_online, preco_fisico, customizado)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 25, 25, ?, ?, 1)'
+                    );
+                    $inserirJogo->bind_param(
+                        'isidssssssidd',
+                        $idCategoriaJogo,
+                        $nome,
+                        $estoqueInicial,
+                        $precoFisico,
+                        $imagem,
+                        $slug,
+                        $marca,
+                        $genero,
+                        $descricao,
+                        $plataformas,
+                        $destaque,
+                        $precoOnline,
+                        $precoFisico
+                    );
+                    $inserirJogo->execute();
+                    $_SESSION['feedback_produtos'] = 'Jogo cadastrado com 25 keys online e 25 unidades físicas.';
+                }
+            }
+        } else {
+            $slug = is_string($_POST['slug'] ?? null) ? trim($_POST['slug']) : '';
+            $jogoAtual = $slug !== '' ? inventarioBuscar($conn, $slug) : null;
+            if (!$jogoAtual) {
+                $_SESSION['feedback_produtos'] = 'O jogo informado não foi encontrado.';
+            } elseif ($acaoProduto === 'atualizar_estoque') {
+                $online = filter_var($_POST['estoque_online'] ?? null, FILTER_VALIDATE_INT);
+                $fisico = filter_var($_POST['estoque_fisico'] ?? null, FILTER_VALIDATE_INT);
+                if ($online === false || $fisico === false || $online < 0 || $fisico < 0 || $online > 100000 || $fisico > 100000) {
+                    $_SESSION['feedback_produtos'] = 'Informe estoques entre 0 e 100.000 unidades.';
+                } else {
+                    $total = $online + $fisico;
+                    $atualizarEstoque = $conn->prepare('UPDATE jogos SET estoque_online=?, estoque_fisico=?, estoque=? WHERE slug=?');
+                    $atualizarEstoque->bind_param('iiis', $online, $fisico, $total, $slug);
+                    $atualizarEstoque->execute();
+                    $_SESSION['feedback_produtos'] = 'Estoque atualizado.';
+                }
+            } elseif ($acaoProduto === 'atualizar_preco') {
+                $precoOnline = filter_var($_POST['preco_online'] ?? null, FILTER_VALIDATE_FLOAT);
+                $precoFisico = filter_var($_POST['preco_fisico'] ?? null, FILTER_VALIDATE_FLOAT);
+                $precoMaximo = 99999999.99;
+                if (
+                    $precoOnline === false || $precoFisico === false
+                    || !is_finite($precoOnline) || !is_finite($precoFisico)
+                    || $precoOnline <= 0 || $precoFisico <= 0
+                    || $precoOnline > $precoMaximo || $precoFisico > $precoMaximo
+                ) {
+                    $_SESSION['feedback_produtos'] = 'Informe preços entre R$ 0,01 e R$ 99.999.999,99.';
+                } else {
+                    $precoBase = min($precoOnline, $precoFisico);
+                    $atualizarPreco = $conn->prepare(
+                        'UPDATE jogos SET preco_online=?, preco_fisico=?, preco=? WHERE slug=?'
+                    );
+                    $atualizarPreco->bind_param('ddds', $precoOnline, $precoFisico, $precoBase, $slug);
+                    $atualizarPreco->execute();
+                    $_SESSION['feedback_produtos'] = 'Preços atualizados.';
+                }
+            } else {
+                $campoAlternado = $acaoProduto === 'alternar_ativo' ? 'ativo' : 'destaque';
+                $valorAlternado = (int) $jogoAtual[$campoAlternado] === 1 ? 0 : 1;
+                $atualizarFlag = $conn->prepare("UPDATE jogos SET `$campoAlternado`=? WHERE slug=?");
+                $atualizarFlag->bind_param('is', $valorAlternado, $slug);
+                $atualizarFlag->execute();
+                $_SESSION['feedback_produtos'] = $campoAlternado === 'ativo'
+                    ? ($valorAlternado ? 'Jogo ativado.' : 'Jogo desativado.')
+                    : ($valorAlternado ? 'Jogo marcado como destaque.' : 'Destaque removido.');
+            }
+        }
+    }
+
+    header('Location: ./painel.php?secao=produtos');
+    exit;
+}
+
+$jogosPainel = inventarioLinhas($conn);
 
 $feedbackUsuarios = $_SESSION['feedback_usuarios'] ?? '';
 unset($_SESSION['feedback_usuarios']);
@@ -199,13 +338,19 @@ if (!in_array($selecao, $secoes, true)) {
 
             <div class="titulo">
                 <h1>Produtos e estoque</h1>
-                <p>Cadastre produtos e mantenha preços e quantidade atualizados.</p>
+                <p>Cadastre jogos, controle as keys digitais e as unidades físicas.</p>
             </div>
+
+            <?php if ($feedbackProdutos !== ''): ?>
+                <p class="feedback-produtos" role="status"><?= htmlspecialchars($feedbackProdutos, ENT_QUOTES, 'UTF-8') ?></p>
+            <?php endif; ?>
 
             <section class="cadastro">
                 <h2>Cadastrar produtos</h2>
 
                 <form action="?secao=produtos#produtos" method="post">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_painel'], ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="acao" value="criar_jogo">
                     <div class="campos">
 
                         <div class="campo">
@@ -253,26 +398,31 @@ if (!in_array($selecao, $secoes, true)) {
 
                         <div class="campo">
                             <label for="imagem">URL da imagem</label>
-                            <input type="url" id="imagem" name="imagem">
+                            <input type="text" id="imagem" name="imagem" placeholder="./img/capa.jpg ou https://...">
+                        </div>
+
+                        <div class="campo">
+                            <label for="plataformas">Plataformas</label>
+                            <input type="text" id="plataformas" name="plataformas" placeholder="PC, PlayStation, Xbox" maxlength="255">
                         </div>
 
                         <div class="campo">
                             <label for="preco">Preço (R$)</label>
-                            <input type="number" id="preco" name="preco" min="0" step="0.01" required>
-                        </div>
-
-                        <div class="campo">
-                            <label for="estoque">Estoque</label>
-                            <input type="number" id="estoque" name="estoque" min="0" step="1" required>
+                            <input type="number" id="preco" name="preco" min="0.01" step="0.01" required>
                         </div>
 
                     </div>
 
                     <div class="campo descricao">
                         <label for="descricao">Descrição</label>
-                        <textarea id="descricao" name="descricao" rows="5"></textarea>
+                        <textarea id="descricao" name="descricao" rows="5" maxlength="5000"></textarea>
                     </div>
 
+                    <label class="destaque-novo-jogo">
+                        <input type="checkbox" name="destaque" value="1">
+                        Exibir como jogo em destaque na página inicial
+                    </label>
+                    <p class="estoque-inicial">Cada novo jogo começa com 25 keys online e 25 unidades físicas. Você pode ajustar os dois estoques na tabela.</p>
                     <button type="submit">Salvar produto</button>
                 </form>
             </section>
@@ -280,19 +430,94 @@ if (!in_array($selecao, $secoes, true)) {
             <section class="estoque">
                 <h2>Estoque completo</h2>
 
+                <div class="busca-estoque-produtos">
+                    <label for="busca-produto-estoque">Buscar jogo</label>
+                    <input type="search" id="busca-produto-estoque" placeholder="Nome, marca, categoria ou slug">
+                    <span id="resultado-busca-produtos" aria-live="polite"><?= count($jogosPainel) ?> jogos cadastrados</span>
+                </div>
+
                 <div class="tabela-produtos">
                     <table>
                         <thead>
                             <tr>
                                 <th class="coluna-tabela">Produto</th>
-                                <th class="coluna-tabela">Categoria</th>
-                                <th class="coluna-tabela">Preço</th>
-                                <th class="coluna-tabela">Estoque</th>
+                                <th class="coluna-tabela">Gênero</th>
+                                <th class="coluna-tabela">Preços</th>
+                                <th class="coluna-tabela">Estoque / keys</th>
                                 <th class="coluna-tabela">Status</th>
-                                                                <th class="coluna-tabela coluna-acao">Ações</th>
+                                <th class="coluna-tabela">Destaque</th>
+                                <th class="coluna-tabela coluna-acao">Ações</th>
                             </tr>
                         </thead>
-                        <tbody><tr><td class="celula-tabela" colspan="6">Nenhum produto cadastrado.</td></tr></tbody>
+                        <tbody>
+                            <?php foreach ($jogosPainel as $jogoPainel): ?>
+                                <?php
+                                $precoOnline = $jogoPainel['preco_online'] !== null ? (float) $jogoPainel['preco_online'] : 0;
+                                $precoFisico = $jogoPainel['preco_fisico'] !== null ? (float) $jogoPainel['preco_fisico'] : 0;
+                                $termosBuscaProduto = implode(' ', [
+                                    $jogoPainel['nome'],
+                                    $jogoPainel['marca'],
+                                    $jogoPainel['genero'],
+                                    $jogoPainel['slug'],
+                                ]);
+                                ?>
+                                <tr class="linha-produto" data-busca-produto="<?= htmlspecialchars($termosBuscaProduto, ENT_QUOTES, 'UTF-8') ?>">
+                                    <td class="celula-tabela produto-admin">
+                                        <strong><?= htmlspecialchars($jogoPainel['nome'], ENT_QUOTES, 'UTF-8') ?></strong>
+                                        <small><?= htmlspecialchars($jogoPainel['marca'] ?: 'Abyss', ENT_QUOTES, 'UTF-8') ?></small>
+                                    </td>
+                                    <td class="celula-tabela"><?= htmlspecialchars($jogoPainel['genero'] ?: '—', ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td class="celula-tabela">
+                                        <form method="post" action="?secao=produtos" class="form-preco-produto">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_painel'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <input type="hidden" name="acao" value="atualizar_preco">
+                                            <input type="hidden" name="slug" value="<?= htmlspecialchars($jogoPainel['slug'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <label>Online<input type="number" name="preco_online" min="0.01" max="99999999.99" step="0.01" value="<?= number_format($precoOnline, 2, '.', '') ?>" required></label>
+                                            <label>Físico<input type="number" name="preco_fisico" min="0.01" max="99999999.99" step="0.01" value="<?= number_format($precoFisico, 2, '.', '') ?>" required></label>
+                                            <button type="submit">Salvar preços</button>
+                                        </form>
+                                    </td>
+                                    <td class="celula-tabela">
+                                        <form method="post" action="?secao=produtos" class="form-estoque-produto">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_painel'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <input type="hidden" name="acao" value="atualizar_estoque">
+                                            <input type="hidden" name="slug" value="<?= htmlspecialchars($jogoPainel['slug'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <label>Online<input type="number" name="estoque_online" min="0" max="100000" value="<?= (int) $jogoPainel['estoque_online'] ?>" required></label>
+                                            <label>Físico<input type="number" name="estoque_fisico" min="0" max="100000" value="<?= (int) $jogoPainel['estoque_fisico'] ?>" required></label>
+                                            <button type="submit">Salvar</button>
+                                        </form>
+                                    </td>
+                                    <td class="celula-tabela">
+                                        <span class="status-produto <?= (int) $jogoPainel['ativo'] === 1 ? 'status-produto-ativo' : 'status-produto-inativo' ?>">
+                                            <?= (int) $jogoPainel['ativo'] === 1 ? 'Ativo' : 'Desativado' ?>
+                                        </span>
+                                    </td>
+                                    <td class="celula-tabela"><?= (int) $jogoPainel['destaque'] === 1 ? 'Sim' : 'Não' ?></td>
+                                    <td class="celula-tabela acoes-produto">
+                                        <form method="post" action="?secao=produtos">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_painel'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <input type="hidden" name="slug" value="<?= htmlspecialchars($jogoPainel['slug'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <input type="hidden" name="acao" value="alternar_ativo">
+                                            <button type="submit"><?= (int) $jogoPainel['ativo'] === 1 ? 'Desativar' : 'Ativar' ?></button>
+                                        </form>
+                                        <form method="post" action="?secao=produtos">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_painel'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <input type="hidden" name="slug" value="<?= htmlspecialchars($jogoPainel['slug'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <input type="hidden" name="acao" value="alternar_destaque">
+                                            <button type="submit"><?= (int) $jogoPainel['destaque'] === 1 ? 'Tirar destaque' : 'Destacar' ?></button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                            <?php if (!$jogosPainel): ?>
+                                <tr><td class="celula-tabela" colspan="7">Nenhum jogo cadastrado.</td></tr>
+                            <?php endif; ?>
+                            <?php if ($jogosPainel): ?>
+                                <tr id="sem-resultado-busca-produto" hidden>
+                                    <td class="celula-tabela" colspan="7">Nenhum jogo corresponde à busca.</td>
+                                </tr>
+                            <?php endif; ?>
+                        </tbody>
                     </table>
                 </div>
             </section>
@@ -552,6 +777,33 @@ if (!in_array($selecao, $secoes, true)) {
         campoBuscaUsuario.addEventListener('input', filtrarUsuarios);
         filtroUsuario.addEventListener('change', filtrarUsuarios);
         botaoBuscaUsuario.addEventListener('click', filtrarUsuarios);
+
+        const campoBuscaProdutos = document.querySelector('#busca-produto-estoque');
+        if (campoBuscaProdutos) {
+            const linhasProdutos = [...document.querySelectorAll('.linha-produto')];
+            const linhaSemResultadoProduto = document.querySelector('#sem-resultado-busca-produto');
+            const resultadoBuscaProdutos = document.querySelector('#resultado-busca-produtos');
+            const normalizarBuscaProduto = (texto) =>
+                texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+
+            function filtrarProdutosEstoque() {
+                const termo = normalizarBuscaProduto(campoBuscaProdutos.value.trim());
+                let encontrados = 0;
+                linhasProdutos.forEach((linha) => {
+                    const corresponde = normalizarBuscaProduto(linha.dataset.buscaProduto).includes(termo);
+                    linha.hidden = !corresponde;
+                    if (corresponde) encontrados++;
+                });
+                if (linhaSemResultadoProduto) {
+                    linhaSemResultadoProduto.hidden = termo === '' || encontrados > 0;
+                }
+                resultadoBuscaProdutos.textContent = termo
+                    ? `${encontrados} ${encontrados === 1 ? 'jogo encontrado' : 'jogos encontrados'}`
+                    : `${linhasProdutos.length} jogos cadastrados`;
+            }
+
+            campoBuscaProdutos.addEventListener('input', filtrarProdutosEstoque);
+        }
     </script>
 
 </body>

@@ -302,35 +302,46 @@ body {
 /* Botão de favoritar no card do catálogo */
 .card { position: relative; }
 
-.card__fav-form {
+.card__fav {
   position: absolute;
   top: 10px;
   right: 10px;
   z-index: 2;
-  margin: 0;
-}
-
-.card__fav {
   display: grid;
   place-items: center;
   width: 34px;
   height: 34px;
-  border: 0;
+  padding: 7px;
+  border: 1px solid rgba(255, 255, 255, .14);
   border-radius: 50%;
-  background: #000a;
-  color: #fff;
-  font-size: 18px;
-  line-height: 1;
+  background: rgba(20, 18, 23, .94);
+  color: #eee;
   cursor: pointer;
   backdrop-filter: blur(4px);
   transition: background .15s ease, transform .15s ease, color .15s ease;
 }
 
 .card__fav:hover {
-  background: #000;
+  background: #fff;
+  color: #9b75bd;
   transform: scale(1.1);
 }
 
-.card__fav.on {
-  color: #ff5a7e;
+.card__fav svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.card__fav.on,
+.card__fav[aria-pressed="true"] {
+  color: #c39ce8;
+}
+
+.card__fav.on svg,
+.card__fav[aria-pressed="true"] svg {
+  fill: currentColor;
 }

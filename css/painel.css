@@ -1069,3 +1069,59 @@ body{
 .acoes-modal .cancelar-edicao{background:#39343f;}
 .acoes-modal .cancelar-edicao:hover{background:#4a4451;}
 .estado-vazio{color:#999;text-align:center;}
+.feedback-produtos{margin:0 0 16px;padding:12px 16px;border:1px solid #6f5782;border-radius:9px;background:#28212f;color:#e5cff2;font-size:13px;}
+.produtos .cadastro .estoque-inicial{margin:12px 0;color:#b8aebf;font-size:12px;}
+.produtos .cadastro .destaque-novo-jogo{display:flex;align-items:center;gap:9px;margin:12px 0;color:#ded4e5;font-size:13px;}
+.produtos .cadastro .destaque-novo-jogo input{width:17px;height:17px;margin:0;accent-color:#c557dc;}
+.busca-estoque-produtos{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid #302b35;}
+.busca-estoque-produtos label{color:#d8d0df;font-size:12px;font-weight:600;white-space:nowrap;}
+.busca-estoque-produtos input{box-sizing:border-box;flex:1 1 260px;width:100%;max-width:440px;min-width:0;height:40px;padding:0 12px;border:1px solid #51465b;border-radius:8px;background:#111;color:#fff;font:13px 'Poppins',sans-serif;}
+.busca-estoque-produtos input:focus{border-color:#b99ad9;outline:2px solid rgba(185,154,217,.18);}
+.busca-estoque-produtos span{margin-left:auto;color:#a99fb1;font-size:11px;}
+.produtos .estoque table{width:100%;min-width:0;table-layout:fixed;}
+.produtos .estoque th:nth-child(1),
+.produtos .estoque td:nth-child(1){width:16%;}
+.produtos .estoque th:nth-child(2),
+.produtos .estoque td:nth-child(2){width:12%;}
+.produtos .estoque th:nth-child(3),
+.produtos .estoque td:nth-child(3){width:19%;}
+.produtos .estoque th:nth-child(4),
+.produtos .estoque td:nth-child(4){width:22%;}
+.produtos .estoque th:nth-child(5),
+.produtos .estoque td:nth-child(5){width:10%;}
+.produtos .estoque th:nth-child(6),
+.produtos .estoque td:nth-child(6){width:8%;}
+.produtos .estoque th:nth-child(7),
+.produtos .estoque td:nth-child(7){width:13%;}
+.produtos .estoque .coluna-tabela,
+.produtos .estoque .celula-tabela{box-sizing:border-box;padding:10px 6px;}
+.produtos .estoque .produto-admin{min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere;}
+.produtos .estoque td:nth-child(2),
+.produtos .estoque td:nth-child(3),
+.produtos .estoque td:nth-child(4),
+.produtos .estoque td:nth-child(5),
+.produtos .estoque td:nth-child(6),
+.produtos .estoque td:nth-child(7){white-space:normal;}
+.produtos .estoque .produto-admin strong,
+.produtos .estoque .produto-admin small{display:block;}
+.produtos .estoque .produto-admin small{margin-top:4px;color:#a99fb1;font-size:11px;}
+.form-estoque-produto{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:5px;min-width:0;}
+.form-estoque-produto label{display:grid;gap:4px;color:#bcb2c4;font-size:10px;text-align:left;}
+.form-estoque-produto input{box-sizing:border-box;width:100%;min-width:0;height:32px;padding:0 7px;border:1px solid #4d4356;border-radius:6px;background:#111;color:#fff;font:12px 'Poppins',sans-serif;}
+.produtos .estoque .form-estoque-produto button,
+.produtos .estoque .form-preco-produto button,
+.produtos .estoque .acoes-produto button{min-height:31px;padding:0 9px;border:1px solid #604879;border-radius:7px;background:#473554;color:#f4e9fa;font:600 10px 'Poppins',sans-serif;cursor:pointer;}
+.produtos .estoque .form-estoque-produto button{grid-column:1/-1;}
+.form-preco-produto{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;}
+.form-preco-produto label{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:5px;color:#bcb2c4;font-size:10px;text-align:left;}
+.form-preco-produto input{box-sizing:border-box;width:100%;min-width:0;height:30px;padding:0 5px;border:1px solid #4d4356;border-radius:6px;background:#111;color:#fff;font:11px 'Poppins',sans-serif;}
+.produtos .estoque .form-preco-produto button{width:100%;white-space:normal;line-height:1.2;}
+.produtos .estoque .acoes-produto{min-width:0;white-space:normal;}
+.produtos .estoque .acoes-produto button{box-sizing:border-box;width:100%;white-space:normal;line-height:1.2;}
+.produtos .estoque .acoes-produto form+form{margin-top:5px;}
+.produtos .estoque .acoes-produto button:hover,
+.produtos .estoque .form-preco-produto button:hover,
+.produtos .estoque .form-estoque-produto button:hover{background:#694b7c;}
+.status-produto{display:inline-block;padding:5px 10px;border-radius:20px;font-size:11px;font-weight:600;}
+.status-produto-ativo{background:#1d5631;color:#a9efba;}
+.status-produto-inativo{background:#56252b;color:#ffc1c8;}

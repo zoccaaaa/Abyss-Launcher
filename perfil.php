@@ -1,16 +1,21 @@
 <?php
 require_once __DIR__ . '/data/auth.php';
+require_once __DIR__ . '/db.php';
 
 $idUsuarioPerfil = (int) $_SESSION['usuario_id'];
 $errosPerfil = [];
 $mensagemPerfil = $_SESSION['mensagem_perfil'] ?? '';
 unset($_SESSION['mensagem_perfil']);
+$favoritosPerfil = array_values(array_filter(
+    lerFavoritos(),
+    static fn ($favorito): bool => is_array($favorito) && trim((string) ($favorito['jogo_id'] ?? '')) !== ''
+));
 
 if (empty($_SESSION['token_perfil'])) {
     $_SESSION['token_perfil'] = bin2hex(random_bytes(32));
 }
 
-$consultaPerfil = $conn->prepare('SELECT nome, email, descricao, foto_perfil, foto_banner FROM usuarios WHERE id_usuario=? LIMIT 1');
+$consultaPerfil = $conn->prepare('SELECT nome, email, descricao, foto_perfil, foto_banner, cep, estado, cidade, rua, numero FROM usuarios WHERE id_usuario=? LIMIT 1');
 $consultaPerfil->bind_param('i', $idUsuarioPerfil);
 $consultaPerfil->execute();
 $perfil = $consultaPerfil->get_result()->fetch_assoc();
@@ -32,6 +37,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $nomePerfil = trim((string) ($_POST['nome'] ?? ''));
     $descricaoPerfil = trim((string) ($_POST['descricao'] ?? ''));
+    $cepBruto = trim((string) ($_POST['cep'] ?? ''));
+    $cepNormalizado = preg_replace('/\D/', '', $cepBruto);
+    $estadoPerfil = strtoupper(trim((string) ($_POST['estado'] ?? '')));
+    $cidadePerfil = trim((string) ($_POST['cidade'] ?? ''));
+    $ruaPerfil = trim((string) ($_POST['rua'] ?? ''));
+    $numeroPerfil = trim((string) ($_POST['numero'] ?? ''));
     $contarCaracteres = static function ($texto) {
         if (function_exists('mb_strlen')) {
             return mb_strlen($texto, 'UTF-8');
@@ -48,6 +59,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($tamanhoDescricao > 500) {
         $errosPerfil[] = 'A descrição deve ter no máximo 500 caracteres.';
     }
+    $enderecoInformado = $cepBruto !== '' || $estadoPerfil !== '' || $cidadePerfil !== '' || $ruaPerfil !== '' || $numeroPerfil !== '';
+    if ($enderecoInformado && preg_match('/^\d{5}-?\d{3}$/', $cepBruto) !== 1) {
+        $errosPerfil[] = 'Informe um CEP válido com 8 números.';
+    }
+    if ($estadoPerfil !== '' && preg_match('/^[A-Z]{2}$/', $estadoPerfil) !== 1) {
+        $errosPerfil[] = 'Informe a sigla do estado com 2 letras.';
+    }
+    if (
+        $contarCaracteres($cidadePerfil) > 100
+        || $contarCaracteres($ruaPerfil) > 150
+        || $contarCaracteres($numeroPerfil) > 20
+    ) {
+        $errosPerfil[] = 'Confira o tamanho dos campos do endereço.';
+    }
+    $cepParaSalvar = $enderecoInformado ? $cepNormalizado : null;
+    $estadoParaSalvar = $estadoPerfil !== '' ? $estadoPerfil : null;
+    $cidadeParaSalvar = $cidadePerfil !== '' ? $cidadePerfil : null;
+    $ruaParaSalvar = $ruaPerfil !== '' ? $ruaPerfil : null;
+    $numeroParaSalvar = $numeroPerfil !== '' ? $numeroPerfil : null;
 
     $fotoAtual = $perfil['foto_perfil'] ?? null;
     $arquivoEnviado = $_FILES['foto_perfil'] ?? null;
@@ -122,8 +152,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errosPerfil) {
         $fotoParaSalvar = $removerFotoPerfil ? null : ($caminhoNovaFoto ?? $fotoAtual);
         $bannerParaSalvar = $removerBannerPerfil ? null : ($caminhoNovoBanner ?? $bannerAtual);
-        $atualizarPerfil = $conn->prepare('UPDATE usuarios SET nome=?, descricao=?, foto_perfil=?, foto_banner=? WHERE id_usuario=?');
-        $atualizarPerfil->bind_param('ssssi', $nomePerfil, $descricaoPerfil, $fotoParaSalvar, $bannerParaSalvar, $idUsuarioPerfil);
+        $atualizarPerfil = $conn->prepare(
+            'UPDATE usuarios SET nome=?, descricao=?, foto_perfil=?, foto_banner=?, cep=?, estado=?, cidade=?, rua=?, numero=?
+             WHERE id_usuario=?'
+        );
+        $atualizarPerfil->bind_param(
+            'sssssssssi',
+            $nomePerfil,
+            $descricaoPerfil,
+            $fotoParaSalvar,
+            $bannerParaSalvar,
+            $cepParaSalvar,
+            $estadoParaSalvar,
+            $cidadeParaSalvar,
+            $ruaParaSalvar,
+            $numeroParaSalvar,
+            $idUsuarioPerfil
+        );
 
         if ($atualizarPerfil->execute()) {
             $_SESSION['usuario_nome'] = $nomePerfil;
@@ -169,6 +214,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $perfil['nome'] = $nomePerfil;
     $perfil['descricao'] = $descricaoPerfil;
+    $perfil['cep'] = $cepParaSalvar;
+    $perfil['estado'] = $estadoParaSalvar;
+    $perfil['cidade'] = $cidadeParaSalvar;
+    $perfil['rua'] = $ruaParaSalvar;
+    $perfil['numero'] = $numeroParaSalvar;
     if ($caminhoNovaFoto !== null && !$errosPerfil) {
         $perfil['foto_perfil'] = $caminhoNovaFoto;
     }
@@ -177,6 +227,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $fotoPerfil = !empty($perfil['foto_perfil']) ? './' . ltrim($perfil['foto_perfil'], '/') : './imagens/perfil.png';
 $fotoPerfilPadrao = empty($perfil['foto_perfil']);
 $bannerPerfil = !empty($perfil['foto_banner']) ? './' . ltrim($perfil['foto_banner'], '/') : './imagens/fundo.png';
+$cepExibicao = preg_replace('/\D/', '', (string) ($perfil['cep'] ?? ''));
+$cepExibicao = preg_replace('/^(\d{5})(\d{3})$/', '$1-$2', $cepExibicao);
 $bannerPerfilPadrao = empty($perfil['foto_banner']);
 $escapar = static function ($valor) {
     return htmlspecialchars((string) $valor, ENT_QUOTES, 'UTF-8');
@@ -257,7 +309,32 @@ $escapar = static function ($valor) {
               <input id="nome" name="nome" type="text" maxlength="30" required value="<?= $escapar($perfil['nome']) ?>">
             </div>
 
-            
+            <section class="address-section" aria-labelledby="address-title">
+              <h2 id="address-title">Endereço de entrega</h2>
+              <p class="helper">Cadastre seu CEP para calcular o frete. Os demais dados ajudam a identificar o endereço.</p>
+              <div class="address-fields">
+                <div class="form-field">
+                  <label for="cep">CEP</label>
+                  <input id="cep" name="cep" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="9" pattern="[0-9]{5}-?[0-9]{3}" placeholder="00000-000" value="<?= $escapar($cepExibicao) ?>">
+                </div>
+                <div class="form-field">
+                  <label for="estado">Estado</label>
+                  <input id="estado" name="estado" type="text" autocomplete="address-level1" maxlength="2" placeholder="SP" value="<?= $escapar($perfil['estado'] ?? '') ?>">
+                </div>
+                <div class="form-field">
+                  <label for="cidade">Cidade</label>
+                  <input id="cidade" name="cidade" type="text" autocomplete="address-level2" maxlength="100" value="<?= $escapar($perfil['cidade'] ?? '') ?>">
+                </div>
+                <div class="form-field">
+                  <label for="rua">Rua</label>
+                  <input id="rua" name="rua" type="text" autocomplete="street-address" maxlength="150" value="<?= $escapar($perfil['rua'] ?? '') ?>">
+                </div>
+                <div class="form-field">
+                  <label for="numero">Número</label>
+                  <input id="numero" name="numero" type="text" autocomplete="address-line2" maxlength="20" value="<?= $escapar($perfil['numero'] ?? '') ?>">
+                </div>
+              </div>
+            </section>
 
             <div class="form-actions">
               <a class="cancel" href="./perfil.php">Cancelar</a>
@@ -272,12 +349,21 @@ $escapar = static function ($valor) {
             <span aria-hidden="true">★</span>
           </div>
           <div class="game-list">
-            <img src="./imagens/god of ware.png" alt="God of War">
-            <img src="./imagens/cyberpunk.png" alt="Cyberpunk 2077">
-            <img src="./imagens/spider man.png" alt="Marvel's Spider-Man">
-            <img src="./imagens/fortnite.png" alt="Fortnite">
-            <img src="./imagens/metro.png" alt="Metro">
-            <img src="./imagens/hollow knight.jpg" alt="Hollow Knight">
+            <?php if ($favoritosPerfil): ?>
+              <?php foreach ($favoritosPerfil as $favoritoPerfil): ?>
+                <?php
+                $idFavoritoPerfil = (string) $favoritoPerfil['jogo_id'];
+                $tituloFavoritoPerfil = (string) ($favoritoPerfil['titulo'] ?? $idFavoritoPerfil);
+                $imagemFavoritoPerfil = trim((string) ($favoritoPerfil['imagem'] ?? ''));
+                ?>
+                <a class="favorite-profile-game" href="./compra.php?id=<?= rawurlencode($idFavoritoPerfil) ?>">
+                  <img src="<?= $escapar($imagemFavoritoPerfil !== '' ? './' . ltrim($imagemFavoritoPerfil, '/') : './imagens/logo.png') ?>" alt="<?= $escapar($tituloFavoritoPerfil) ?>">
+                  <span><?= $escapar($tituloFavoritoPerfil) ?></span>
+                </a>
+              <?php endforeach; ?>
+            <?php else: ?>
+              <p class="favorites-empty">Você ainda não favoritou nenhum jogo. Explore o catálogo e salve seus favoritos.</p>
+            <?php endif; ?>
           </div>
         </section>
       </div>

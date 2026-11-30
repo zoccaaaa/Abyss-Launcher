@@ -1,1 +1,51 @@
-[]
+{
+    "usuario:5": [
+        {
+            "jogo_id": "palworld",
+            "titulo": "Palworld",
+            "imagem": "img/palworld.jpg",
+            "criado_em": "2026-11-30T15:19:19+00:00",
+            "genero": "Sobrevivência, Mundo aberto",
+            "plataformas": "PC, Xbox, PS5",
+            "preco": 48.9
+        }
+    ],
+    "usuario:1": [
+        {
+            "jogo_id": "dmc5",
+            "titulo": "Devil May Cry 5",
+            "imagem": "img/dmc5.jpg",
+            "criado_em": "2026-11-30T15:19:48+00:00",
+            "genero": "Ação, Hack and Slash",
+            "plataformas": "PC, PS4, Xbox One",
+            "preco": 54.9
+        },
+        {
+            "jogo_id": "lego-marvel",
+            "titulo": "LEGO Marvel Super Heroes",
+            "imagem": "img/lego-marvel.jpg",
+            "criado_em": "2026-11-30T15:19:52+00:00",
+            "genero": "Aventura, Ação, LEGO",
+            "plataformas": "PC, PS4, Xbox One",
+            "preco": 32.9
+        },
+        {
+            "jogo_id": "ea-sports-fc-27",
+            "titulo": "EA Sports FC 27",
+            "imagem": "img/ea-sports-fc-27.jpg",
+            "criado_em": "2026-11-30T15:19:57+00:00",
+            "genero": "Esportes, Futebol, Simulação",
+            "plataformas": "PC, PlayStation, Xbox",
+            "preco": 329.9
+        },
+        {
+            "jogo_id": "007-first-light",
+            "titulo": "007 First Light",
+            "imagem": "img/007-first-light.jpg",
+            "criado_em": "2026-11-30T15:19:57+00:00",
+            "genero": "Ação, Aventura, Espionagem",
+            "plataformas": "PC, PS5, Xbox Series",
+            "preco": 249.9
+        }
+    ]
+}
