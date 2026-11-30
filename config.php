@@ -1,11 +1,11 @@
 <?php
 
 $URL_HOME = "./index.php";
-$URL_JOGO = "./jogo.php";
+$URL_JOGO = "./compra.php";
 $DIR_JOGO = "./";
 $URL_FAVORITOS = "./favoritos.php";
 $URL_BIBLIOTECA = "./biblioteca.php";
-$paginaJogo = "./jogo.php";
+$paginaJogo = "./compra.php";
 $paginaBiblioteca = "./biblioteca.php";
 $paginaFavoritos = "./favoritos.php";
 

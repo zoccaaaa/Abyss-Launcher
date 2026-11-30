@@ -37,7 +37,7 @@ $escapar = static fn ($valor) => htmlspecialchars((string) $valor, ENT_QUOTES, '
         <img class="banner-logo" src="./imagens/Logotipo Phantom Blade Zero.png" alt="Phantom Blade Zero">
         <p class="banner-status">DESTAQUE DA SEMANA</p>
         <div class="acoes">
-            <a class="comprar" href="./jogo.php?id=phantom-blade-zero">Ver jogo</a>
+            <a class="comprar" href="./compra.php?id=phantom-blade-zero">Ver jogo</a>
             <button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false" data-jogo-id="phantom-blade-zero"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v18l-6-4-6 4z"/></svg></button>
         </div>
     </div>
@@ -52,7 +52,7 @@ $escapar = static fn ($valor) => htmlspecialchars((string) $valor, ENT_QUOTES, '
         <div class="jogos">
             <?php foreach ($jogosDestaque as $jogoDestaque): ?>
                 <article class="iten">
-                    <a class="destaque-capa" href="./jogo.php?id=<?= rawurlencode((string) $jogoDestaque['id']) ?>">
+                    <a class="destaque-capa" href="./compra.php?id=<?= rawurlencode((string) $jogoDestaque['id']) ?>">
                         <img src="./<?= $escapar($jogoDestaque['img'] ?? '') ?>" alt="<?= $escapar($jogoDestaque['nome'] ?? '') ?>">
                     </a>
                     <div class="informacoes">
@@ -60,7 +60,7 @@ $escapar = static fn ($valor) => htmlspecialchars((string) $valor, ENT_QUOTES, '
                         <p><?= $escapar($jogoDestaque['generos'] ?? '') ?></p>
                         <div class="final">
                             <h3><?= $escapar($jogoDestaque['preco'] ?? 'Consulte') ?></h3>
-                            <a href="./jogo.php?id=<?= rawurlencode((string) $jogoDestaque['id']) ?>">Ver jogo <span>&rsaquo;</span></a>
+                            <a href="./compra.php?id=<?= rawurlencode((string) $jogoDestaque['id']) ?>">Ver jogo <span>&rsaquo;</span></a>
                         </div>
                     </div>
                 </article>
@@ -76,7 +76,7 @@ $escapar = static fn ($valor) => htmlspecialchars((string) $valor, ENT_QUOTES, '
                 <p class="descricao" data-descricao>Uma mãe. Uma filha desaparecida. Um mistério esperando pra ser desvendado</p>
                 <p class="preco" data-preco>R$ 80,00</p>
                 <div class="acoes">
-                    <a class="comprar" href="./jogo.php?id=remothered-red-nuns-legacy" data-jogo-link>Compre agora</a>
+                    <a class="comprar" href="./compra.php?id=remothered-red-nuns-legacy" data-jogo-link>Compre agora</a>
                     <button class="favorito-vitrine" type="button" aria-label="Favoritar" aria-pressed="false" data-favoritar-vitrine><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button>
                 </div>
             </div>
@@ -101,12 +101,12 @@ $escapar = static fn ($valor) => htmlspecialchars((string) $valor, ENT_QUOTES, '
                 <a href="./index.php#catalogo">Ver mais</a>
             </article>
             <div class="descubra-jogos">
-                <div class="descubra-jogo"><a class="descubra-jogo-link" href="./jogo.php?id=sorry-were-closed"><img src="./imagens/Sorry We Are Closed.png" alt=""><span><strong>Sorry were closed</strong><small>R$ 21,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="descubra-jogo"><a class="descubra-jogo-link" href="./jogo.php?id=metro-2039"><img src="./imagens/Metro 2030.png" alt=""><span><strong>Metro 2039</strong><small>R$ 359,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="descubra-jogo"><a class="descubra-jogo-link" href="./jogo.php?id=permafrost"><img src="./imagens/Permafrost.png" alt=""><span><strong>Permafrost</strong><small>R$ 65,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="descubra-jogo"><a class="descubra-jogo-link" href="./jogo.php?id=beautiful-light"><img src="./imagens/Beautiful ligth.png" alt=""><span><strong>Beautiful Light</strong><small>R$ 229,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="descubra-jogo"><a class="descubra-jogo-link" href="./jogo.php?id=forever-ago"><img src="./imagens/Forever ago.png" alt=""><span><strong>Forever Ago</strong><small>R$ 70,00</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="descubra-jogo"><a class="descubra-jogo-link" href="./jogo.php?id=out-of-words"><img src="./imagens/Out of word.png" alt=""><span><strong>Out of words</strong><small>R$ 199,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
+                <div class="descubra-jogo"><a class="descubra-jogo-link" href="./compra.php?id=sorry-were-closed"><img src="./imagens/Sorry We Are Closed.png" alt=""><span><strong>Sorry were closed</strong><small>R$ 21,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
+                <div class="descubra-jogo"><a class="descubra-jogo-link" href="./compra.php?id=metro-2039"><img src="./imagens/Metro 2030.png" alt=""><span><strong>Metro 2039</strong><small>R$ 359,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
+                <div class="descubra-jogo"><a class="descubra-jogo-link" href="./compra.php?id=permafrost"><img src="./imagens/Permafrost.png" alt=""><span><strong>Permafrost</strong><small>R$ 65,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
+                <div class="descubra-jogo"><a class="descubra-jogo-link" href="./compra.php?id=beautiful-light"><img src="./imagens/Beautiful ligth.png" alt=""><span><strong>Beautiful Light</strong><small>R$ 229,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
+                <div class="descubra-jogo"><a class="descubra-jogo-link" href="./compra.php?id=forever-ago"><img src="./imagens/Forever ago.png" alt=""><span><strong>Forever Ago</strong><small>R$ 70,00</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
+                <div class="descubra-jogo"><a class="descubra-jogo-link" href="./compra.php?id=out-of-words"><img src="./imagens/Out of word.png" alt=""><span><strong>Out of words</strong><small>R$ 199,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
             </div>
         </div>
    </section>
@@ -118,21 +118,21 @@ $escapar = static fn ($valor) => htmlspecialchars((string) $valor, ENT_QUOTES, '
         </div>
         <div class="descontos-jogos">
             <article class="desconto-jogo">
-                <a href="./jogo.php?id=rise-tomb-raider"><img src="./imagens/Tomb raider.png" alt="Rise of the Tomb Raider: 20 Year Celebration"></a>
+                <a href="./compra.php?id=rise-tomb-raider"><img src="./imagens/Tomb raider.png" alt="Rise of the Tomb Raider: 20 Year Celebration"></a>
                 <p class="categoria">Jogo base</p>
-                <h2><a href="./jogo.php?id=rise-tomb-raider">Rise of the Tomb Raider:<br>20 year celebration</a></h2>
+                <h2><a href="./compra.php?id=rise-tomb-raider">Rise of the Tomb Raider:<br>20 year celebration</a></h2>
                 <div class="precos-desconto"><span class="porcentagem">-90%</span><del>R$ 95,00</del><strong>R$ 9,50</strong></div>
             </article>
             <article class="desconto-jogo">
-                <a href="./jogo.php?id=tomb-raider-goty"><img src="./imagens/Tomb Raider GOTY.png" alt="Tomb Raider GOTY"></a>
+                <a href="./compra.php?id=tomb-raider-goty"><img src="./imagens/Tomb Raider GOTY.png" alt="Tomb Raider GOTY"></a>
                 <p class="categoria">Jogo base</p>
-                <h2><a href="./jogo.php?id=tomb-raider-goty">Tomb Raider GOTY</a></h2>
+                <h2><a href="./compra.php?id=tomb-raider-goty">Tomb Raider GOTY</a></h2>
                 <div class="precos-desconto"><span class="porcentagem">-90%</span><del>R$ 39,00</del><strong>R$ 3,90</strong></div>
             </article>
             <article class="desconto-jogo">
-                <a href="./jogo.php?id=metro-exodus"><img src="./imagens/Metro Exodus.png" alt="Metro Exodus"></a>
+                <a href="./compra.php?id=metro-exodus"><img src="./imagens/Metro Exodus.png" alt="Metro Exodus"></a>
                 <p class="categoria">Jogo base</p>
-                <h2><a href="./jogo.php?id=metro-exodus">Metro Exodus</a></h2>
+                <h2><a href="./compra.php?id=metro-exodus">Metro Exodus</a></h2>
                 <div class="precos-desconto"><span class="porcentagem">-90%</span><del>R$ 149,00</del><strong>R$ 14,90</strong></div>
             </article>
         </div>
@@ -150,12 +150,12 @@ $escapar = static fn ($valor) => htmlspecialchars((string) $valor, ENT_QUOTES, '
                 <a href="./index.php#catalogo">Ver mais</a>
             </article>
             <div class="lancamentos-jogos">
-                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="./jogo.php?id=lost-twins-2"><img src="./imagens/Lost twin.png" alt=""><span><strong>Lost twins II</strong><small>Em breve!</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="./jogo.php?id=tattoo-shop-simulator"><img src="./imagens/Tatto shop simulator.png" alt=""><span><strong>Tattoo Shop Simulator</strong><small>R$ 50,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="./jogo.php?id=my-dear-exe"><img src="./imagens/My dear.exe.png" alt=""><span><strong>My dear.exe</strong><small>R$ 20,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="./jogo.php?id=deadly-match"><img src="./imagens/Deadly Match.png" alt=""><span><strong>Deadly match</strong><small>R$ 15,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="./jogo.php?id=loftia"><img src="./imagens/Loftia.png" alt=""><span><strong>Loftia</strong><small>R$ 70,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
-                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="./jogo.php?id=robot-mil"><img src="./imagens/RObot mil.png" alt=""><span><strong>Robot mil</strong><small>R$ 12,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
+                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="./compra.php?id=lost-twins-2"><img src="./imagens/Lost twin.png" alt=""><span><strong>Lost twins II</strong><small>Em breve!</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
+                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="./compra.php?id=tattoo-shop-simulator"><img src="./imagens/Tatto shop simulator.png" alt=""><span><strong>Tattoo Shop Simulator</strong><small>R$ 50,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
+                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="./compra.php?id=my-dear-exe"><img src="./imagens/My dear.exe.png" alt=""><span><strong>My dear.exe</strong><small>R$ 20,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
+                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="./compra.php?id=deadly-match"><img src="./imagens/Deadly Match.png" alt=""><span><strong>Deadly match</strong><small>R$ 15,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
+                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="./compra.php?id=loftia"><img src="./imagens/Loftia.png" alt=""><span><strong>Loftia</strong><small>R$ 70,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
+                <div class="lancamento-jogo"><a class="lancamento-jogo-link" href="./compra.php?id=robot-mil"><img src="./imagens/RObot mil.png" alt=""><span><strong>Robot mil</strong><small>R$ 12,99</small></span></a><button class="favoritar" type="button" aria-label="Favoritar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.6 1.2-1.2a5.4 5.4 0 0 0 0-7.6Z"/></svg></button></div>
             </div>
         </div>
    </section>
@@ -183,7 +183,7 @@ $escapar = static fn ($valor) => htmlspecialchars((string) $valor, ENT_QUOTES, '
             principal.classList.add('trocando');
             favoritoPrincipal.dataset.jogo = botao.dataset.jogo;
             favoritoPrincipal.dataset.jogoId = jogo.id;
-            principal.querySelector('[data-jogo-link]').href = `./jogo.php?id=${encodeURIComponent(jogo.id)}`;
+            principal.querySelector('[data-jogo-link]').href = `./compra.php?id=${encodeURIComponent(jogo.id)}`;
             const favoritado = favoritosPersistidos.has(jogo.id);
             favoritoPrincipal.setAttribute('aria-pressed', favoritado ? 'true' : 'false');
             favoritoPrincipal.setAttribute('aria-label', favoritado ? 'Remover dos favoritos' : 'Favoritar');
@@ -260,7 +260,7 @@ $escapar = static fn ($valor) => htmlspecialchars((string) $valor, ENT_QUOTES, '
         document.querySelectorAll('.favoritar').forEach((botao) => {
             botao.addEventListener('click', () => {
                 const cartao = botao.closest('.descubra-jogo, .lancamento-jogo');
-                const linkJogo = cartao?.querySelector('a[href*="jogo.php?id="]');
+                const linkJogo = cartao?.querySelector('a[href*="compra.php?id="]');
                 const id = botao.dataset.jogoId || (linkJogo ? new URL(linkJogo.href).searchParams.get('id') : '');
                 alternarFavorito(id, botao);
             });

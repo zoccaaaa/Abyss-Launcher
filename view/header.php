@@ -34,7 +34,7 @@ $fotoCabecalho = !$fotoCabecalhoPadrao ? './' . ltrim($usuarioCabecalho['foto_pe
 $paginaAtual = basename($_SERVER['PHP_SELF'] ?? '');
 
 
-$baseJogoBusca = './jogo.php';
+$baseJogoBusca = './compra.php';
 $sepBusca = strpos($baseJogoBusca, '?') === false ? '?' : '&';
 
 
