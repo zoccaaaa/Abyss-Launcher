@@ -1,9 +1,9 @@
 <?php
 session_start();
-$destino = basename($_GET['destino'] ?? 'index.php');
+$destino = basename($_GET['destino'] ?? 'catalogo.php');
 $destinosPermitidos = ['biblioteca.php', 'jogo.php', 'Carrinho-nv.php', 'carrinho.php', 'finalizar.php', 'pagamento.php', 'painel.php'];
 if (!in_array($destino, $destinosPermitidos, true)) {
-    $destino = 'index.php';
+    $destino = 'catalogo.php';
 }
 if (!empty($_SESSION['usuario_id'])) {
     header('Location: ./' . $destino);
@@ -25,7 +25,7 @@ if (!empty($_SESSION['usuario_id'])) {
         <p class="descricao">Entre na sua conta ou continue explorando a loja.</p>
         <div class="acoes">
             <a class="botao principal" href="./login.php?destino=<?= rawurlencode($destino) ?>">Fazer login</a>
-            <a class="botao secundario" href="./index.php">Explorar deslogado</a>
+            <a class="botao secundario" href="./catalogo.php">Explorar deslogado</a>
         </div>
     </main>
 </body>

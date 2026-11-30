@@ -26,12 +26,12 @@ if ($usuarioLogado) {
 $usuarioAdmin = $usuarioLogado && ($_SESSION['usuario_tipo'] ?? '') === 'admin';
 
 if (!$usuarioLogado) {
-    $destino = basename($_SERVER['PHP_SELF'] ?? 'index.php');
+    $destino = basename($_SERVER['PHP_SELF'] ?? 'catalogo.php');
     header('Location: ./nao-logado.php?destino=' . rawurlencode($destino));
     exit;
 }
 
 if ($paginaProtegida === 'painel.php' && !$usuarioAdmin) {
-    header('Location: ./index.php');
+    header('Location: ./catalogo.php');
     exit;
 }

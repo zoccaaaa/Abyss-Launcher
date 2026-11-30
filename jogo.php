@@ -16,7 +16,7 @@ require './data/auth.php';
     <main class="aviso-acesso">
         <h1>Detalhes do jogo</h1>
         <p class="descricao">A página do jogo estará disponível em breve.</p>
-        <a class="botao principal" href="./index.php#catalogo">Voltar ao catálogo</a>
+        <a class="botao principal" href="./catalogo.php#catalogo">Voltar ao catálogo</a>
     </main>
 </body>
 </html>

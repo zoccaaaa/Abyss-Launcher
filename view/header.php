@@ -80,8 +80,8 @@ unset($catalogoBusca, $arquivoJogosBusca, $slugBusca, $itemBusca, $nomeBusca, $p
 <header>
     <div class="esquerda">
       <img class="logo-abyss" src="<?= htmlspecialchars($imagemLogo, ENT_QUOTES, 'UTF-8') ?>" alt="Abyss Launcher">
-      <a href="./index.php" class="<?= $paginaAtual === 'index.php' ? 'ativo' : '' ?>">Início</a>
-      <a href="./index.php#catalogo">Catálogo</a>
+      <a href="./catalogo.php" class="<?= $paginaAtual === 'catalogo.php' ? 'ativo' : '' ?>">Início</a>
+      <a href="./catalogo.php#catalogo">Catálogo</a>
       <a href="./sobre.php" class="<?= $paginaAtual === 'sobre.php' ? 'ativo' : '' ?>">Sobre nós</a>
     </div>
 

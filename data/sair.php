@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirmar_saida'])) {
     }
 
     session_destroy();
-    header('Location: ../index.php');
+    header('Location: ../catalogo.php');
     exit;
 }
 ?>
@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirmar_saida'])) {
             <form method="post">
                 <button class="botao principal" type="submit" name="confirmar_saida" value="1" style="width:100%;font:inherit;cursor:pointer">Sim, sair</button>
             </form>
-            <a class="botao secundario" href="../index.php">Cancelar</a>
+            <a class="botao secundario" href="../catalogo.php">Cancelar</a>
         </div>
     </main>
 </body>

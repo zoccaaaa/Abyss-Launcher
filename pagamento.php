@@ -18,7 +18,7 @@ require './data/auth.php';
 <body>
     <main class="pagina-pagamento">
         <header class="cabecalho-pagamento">
-            <a class="marca-abyss" href="./index.php" aria-label="Abyss, início">
+            <a class="marca-abyss" href="./catalogo.php" aria-label="Abyss, início">
                 <img src="./imagens/logo.png" alt="">
                 <span>Abyss</span>
             </a>
@@ -57,7 +57,7 @@ require './data/auth.php';
             </div>
 
             <p class="aviso-email">Em uma versão futura, também enviaremos a key para o e-mail cadastrado.</p>
-            <a class="botao-inicio" href="./index.php">Voltar para a loja</a>
+            <a class="botao-inicio" href="./catalogo.php">Voltar para a loja</a>
         </section>
 
         <p class="rodape-pagamento">Abyss Launcher <span>·</span> Seus dados são protegidos durante a compra.</p>

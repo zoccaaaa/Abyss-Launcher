@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/config.php';
 require __DIR__ . '/db.php';
-$URL_HOME = './index.php';
+$URL_HOME = './catalogo.php';
 $URL_JOGO = './compra.php';
 $DIR_JOGO = './';
 

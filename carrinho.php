@@ -24,7 +24,7 @@ require './data/auth.php';
         <section class="carrinho-vazio" aria-labelledby="titulo-carrinho-vazio">
             <img src="./imagens/Mascote carrinho.png" alt="" class="mascote-carrinho">
             <h1 id="titulo-carrinho-vazio">Seu carrinho está vazio.</h1>
-            <a class="explorar-catalogo" href="./index.php">Explorar catálogo</a>
+            <a class="explorar-catalogo" href="./catalogo.php">Explorar catálogo</a>
         </section>
     </main>
 </body>

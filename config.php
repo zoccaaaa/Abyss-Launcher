@@ -1,6 +1,6 @@
 <?php
 
-$URL_HOME = "./index.php";
+$URL_HOME = "./catalogo.php";
 $URL_JOGO = "./compra.php";
 $DIR_JOGO = "./";
 $URL_FAVORITOS = "./favoritos.php";

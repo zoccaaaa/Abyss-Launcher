@@ -140,7 +140,7 @@ $url = static fn(array $parametros) => 'compra.php?' . http_build_query(array_me
         <h3>Compra indisponível</h3>
         <p>As opções de compra deste jogo ainda não foram cadastradas.</p>
         <div class="preco"><?= $preco($valorPreco ?? null) ?></div>
-        <a class="btn" href="./index.php#catalogo">Voltar ao catálogo</a>
+        <a class="btn" href="./catalogo.php#catalogo">Voltar ao catálogo</a>
       <?php endif; ?>
     </div>
   </aside>
