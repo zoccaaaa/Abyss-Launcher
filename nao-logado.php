@@ -1,7 +1,7 @@
 <?php
 session_start();
 $destino = basename($_GET['destino'] ?? 'catalogo.php');
-$destinosPermitidos = ['biblioteca.php', 'jogo.php', 'Carrinho-nv.php', 'carrinho.php', 'finalizar.php', 'pagamento.php', 'painel.php'];
+$destinosPermitidos = ['biblioteca.php', 'favoritos.php', 'compra.php', 'jogo.php', 'Carrinho-nv.php', 'carrinho.php', 'finalizar.php', 'pagamento.php', 'painel.php'];
 if (!in_array($destino, $destinosPermitidos, true)) {
     $destino = 'catalogo.php';
 }

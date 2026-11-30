@@ -7,6 +7,11 @@ header('Content-Type: application/json; charset=utf-8');
 
 try {
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['ids'])) {
+        if (usuarioFavoritosAtual() === null) {
+            echo json_encode(['ids' => []], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
         $ids = array_values(array_map(
             static fn ($favorito) => inventarioSlugCanonico((string) ($favorito['jogo_id'] ?? '')),
             lerFavoritos()
@@ -18,6 +23,12 @@ try {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         http_response_code(405);
         echo json_encode(['erro' => 'Método não permitido.']);
+        exit;
+    }
+
+    if (usuarioFavoritosAtual() === null) {
+        http_response_code(401);
+        echo json_encode(['erro' => 'Você precisa fazer login para acessar esse recurso.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
 

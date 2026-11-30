@@ -1,6 +1,6 @@
 <?php
-session_start();
 require __DIR__ . '/config.php';
+require __DIR__ . '/data/auth.php';
 require __DIR__ . '/db.php';
 $URL_HOME = './catalogo.php';
 $URL_JOGO = './compra.php';

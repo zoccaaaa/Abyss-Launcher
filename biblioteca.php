@@ -1,6 +1,6 @@
 <?php
-session_start();
 require __DIR__ . '/config.php';
+require __DIR__ . '/data/auth.php';
 
 
 $arqBiblioteca = __DIR__ . '/data/biblioteca.json';

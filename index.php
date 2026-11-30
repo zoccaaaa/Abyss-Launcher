@@ -365,12 +365,15 @@ $jogosDestaque = array_values(array_filter(
                     });
                     const dados = await resposta.json();
                     if (!resposta.ok || typeof dados.favoritado !== 'boolean') {
-                        throw new Error(dados.erro || 'Resposta inválida ao atualizar favoritos.');
+                        const erro = new Error(dados.erro || 'Resposta inválida ao atualizar favoritos.');
+                        erro.loginNecessario = resposta.status === 401;
+                        throw erro;
                     }
                     aplicarFavorito(id, dados.favoritado);
                 } catch (erro) {
                     console.error('Falha ao atualizar favoritos:', erro);
-                    window.alert('Não foi possível atualizar os favoritos. Tente novamente.');
+                    if (erro && erro.loginNecessario) aplicarFavorito(id, false);
+                    window.alert(erro && erro.message ? erro.message : 'Não foi possível atualizar os favoritos. Tente novamente.');
                 } finally {
                     botoesDoJogo.forEach((item) => { item.disabled = false; });
                 }

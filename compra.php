@@ -94,6 +94,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['carrinho']) || isset
 
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['favoritar'])) {
+  if (empty($_SESSION['usuario_id'])) {
+    if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch') {
+      http_response_code(401);
+      header('Content-Type: application/json; charset=utf-8');
+      echo json_encode(['erro' => 'Você precisa fazer login para acessar esse recurso.'], JSON_UNESCAPED_UNICODE);
+      exit;
+    }
+    header('Location: ./nao-logado.php?destino=compra.php');
+    exit;
+  }
+
   try {
     $foiAdicionado = alterarFavoritos(static function (array $favoritos) use ($id, $j): array {
       $ja = false;
@@ -391,6 +402,7 @@ $montarMidia = function (string $vista) use ($e, $j, $capaCss, $platCurto, $plat
 <script>
 
 (function () {
+  var usuarioLogado = <?= json_encode(!empty($_SESSION['usuario_id'])) ?>;
   var MAPA = <?= json_encode($mapaPlatJs, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
   var plataforma = <?= json_encode($plat, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
@@ -426,7 +438,16 @@ $montarMidia = function (string $vista) use ($e, $j, $capaCss, $platCurto, $plat
     opcoes = opcoes || {};
     opcoes.credentials = 'same-origin';
     opcoes.headers = { 'X-Requested-With': 'fetch' };
-    return fetch(url, opcoes).then(function (r) { return r.text(); }).then(function (html) {
+    return fetch(url, opcoes).then(function (r) {
+      if (r.status === 401) {
+        return r.json().then(function (dados) {
+          var erro = new Error(dados.erro || 'Você precisa fazer login para acessar esse recurso.');
+          erro.loginNecessario = true;
+          throw erro;
+        });
+      }
+      return r.text();
+    }).then(function (html) {
       var doc = new DOMParser().parseFromString(html, 'text/html');
       [['.banner', true], ['aside .card', true]].forEach(function (par) {
         var antigo = document.querySelector(par[0]), novo = doc.querySelector(par[0]);
@@ -465,11 +486,21 @@ $montarMidia = function (string $vista) use ($e, $j, $capaCss, $platCurto, $plat
     if (!f.closest || !f.closest('aside')) return;
     var botao = ev.submitter || f.querySelector('button[type=submit]');
     if (botao && (botao.name === 'comprar' || botao.name === 'carrinho')) return;
+    if (botao && botao.name === 'favoritar' && !usuarioLogado) {
+      ev.preventDefault();
+      window.alert('Você precisa fazer login para acessar esse recurso.');
+      return;
+    }
     ev.preventDefault();
     var dados = new FormData(f);
     if (botao && botao.name) dados.append(botao.name, botao.value);
     if (botao) botao.disabled = true;
-    carregar(f.getAttribute('action'), { method: 'POST', body: dados }).catch(function () {
+    carregar(f.getAttribute('action'), { method: 'POST', body: dados }).catch(function (erro) {
+      if (erro && erro.loginNecessario) {
+        if (botao) botao.disabled = false;
+        window.alert(erro.message);
+        return;
+      }
       if (botao) botao.disabled = false;
       if (botao && botao.name) {
         var h = document.createElement('input');

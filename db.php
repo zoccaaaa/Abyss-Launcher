@@ -1,6 +1,6 @@
 <?php
 
-function chaveFavoritosAtual(): string
+function usuarioFavoritosAtual(): ?int
 {
     if (session_status() !== PHP_SESSION_ACTIVE) {
         session_start();
@@ -8,14 +8,18 @@ function chaveFavoritosAtual(): string
 
     $idUsuario = filter_var($_SESSION['usuario_id'] ?? null, FILTER_VALIDATE_INT);
     if ($idUsuario !== false && $idUsuario > 0) {
-        return 'usuario:' . $idUsuario;
+        return $idUsuario;
     }
+    return null;
+}
 
-    $idSessao = session_id();
-    if ($idSessao === '') {
-        throw new RuntimeException('Não foi possível identificar a sessão dos favoritos.');
+function chaveFavoritosAtual(): string
+{
+    $idUsuario = usuarioFavoritosAtual();
+    if ($idUsuario === null) {
+        throw new RuntimeException('Você precisa fazer login para acessar esse recurso.');
     }
-    return 'sessao:' . $idSessao;
+    return 'usuario:' . $idUsuario;
 }
 
 function lerDadosFavoritos(): array
@@ -74,6 +78,10 @@ function salvarDadosFavoritos(array $dados): void
 
 function lerFavoritos(): array
 {
+    if (usuarioFavoritosAtual() === null) {
+        return [];
+    }
+
     $chave = chaveFavoritosAtual();
     $lock = fopen(__DIR__ . '/data/favoritos.lock', 'c');
     if ($lock === false) {

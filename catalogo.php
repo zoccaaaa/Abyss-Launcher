@@ -380,12 +380,15 @@ uksort($contagem, function ($a, $b) { return strcmp(semAcento($a), semAcento($b)
         });
         var dados = await resposta.json();
         if (!resposta.ok || typeof dados.favoritado !== "boolean") {
-          throw new Error(dados.erro || "Resposta inválida ao atualizar favoritos.");
+          var erroResposta = new Error(dados.erro || "Resposta inválida ao atualizar favoritos.");
+          erroResposta.loginNecessario = resposta.status === 401;
+          throw erroResposta;
         }
         aplicarFavorito(id, dados.favoritado);
       } catch (erro) {
         console.error("Falha ao atualizar favoritos:", erro);
-        window.alert("Não foi possível atualizar os favoritos. Tente novamente.");
+        if (erro && erro.loginNecessario) aplicarFavorito(id, false);
+        window.alert(erro && erro.message ? erro.message : "Não foi possível atualizar os favoritos. Tente novamente.");
       } finally {
         botoesDoJogo.forEach(function (item) { item.disabled = false; });
       }
