@@ -14,7 +14,7 @@ $ordens = ['recentes' => 'Mais recentes', 'nome' => 'A–Z', 'valor' => 'Maior v
 $ordem  = $_GET['ordem'] ?? 'recentes';
 if (!isset($ordens[$ordem])) $ordem = 'recentes';
 
-$meus = array_reverse($lista, true);  
+$meus = array_reverse($lista, true);   
 if ($ordem === 'nome')  uasort($meus, fn($a, $b) => strcasecmp($a['titulo'] ?? '', $b['titulo'] ?? ''));
 if ($ordem === 'valor') uasort($meus, fn($a, $b) => ($b['preco'] ?? 0) <=> ($a['preco'] ?? 0));
 
