@@ -2,11 +2,14 @@
 session_start();
 require "./data/conexao.php";
 $mensagem_erro = "";
-$destinosPermitidos = ['biblioteca.php', 'favoritos.php', 'compra.php', 'Carrinho-nv.php', 'carrinho.php', 'finalizar.php', 'pagamento.php', 'painel.php'];
+$destinosPermitidos = ['biblioteca.php', 'compras.php', 'notificacoes.php', 'favoritos.php', 'compra.php', 'Carrinho-nv.php', 'carrinho.php', 'finalizar.php', 'pagamento.php', 'painel.php'];
 $destinoLogin = basename(is_string($_GET['destino'] ?? null) ? $_GET['destino'] : 'catalogo.php');
 if (!in_array($destinoLogin, $destinosPermitidos, true)) {
     $destinoLogin = 'catalogo.php';
 }
+$pedidoDestino = $destinoLogin === 'pagamento.php'
+    ? (is_string($_GET['pedido'] ?? null) ? filter_var($_GET['pedido'], FILTER_VALIDATE_INT) : false)
+    : false;
 if ($_SERVER['REQUEST_METHOD'] === "POST") {
     $email = trim($_POST["email"]);
     $senha = $_POST["senha"];
@@ -39,7 +42,11 @@ if ($_SERVER['REQUEST_METHOD'] === "POST") {
         $_SESSION["usuario_nome"] = $usuario->nome;
         $_SESSION["usuario_tipo"] = $usuario->tipo;
 
-        header('Location: ./' . $destinoLogin);
+        $urlDestino = './' . $destinoLogin;
+        if ($pedidoDestino !== false && $pedidoDestino > 0) {
+            $urlDestino .= '?pedido=' . $pedidoDestino;
+        }
+        header('Location: ' . $urlDestino);
         exit;
     } elseif ($senhaValida) {
         $motivo = trim($usuario->justificativa_desativacao ?? '');

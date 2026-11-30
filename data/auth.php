@@ -27,7 +27,15 @@ $usuarioAdmin = $usuarioLogado && ($_SESSION['usuario_tipo'] ?? '') === 'admin';
 
 if (!$usuarioLogado) {
     $destino = basename($_SERVER['PHP_SELF'] ?? 'catalogo.php');
-    header('Location: ./nao-logado.php?destino=' . rawurlencode($destino));
+    $parametrosDestino = '';
+    if ($destino === 'pagamento.php') {
+        $valorPedido = $_GET['pedido'] ?? null;
+        $pedidoDestino = is_string($valorPedido) ? filter_var($valorPedido, FILTER_VALIDATE_INT) : false;
+        if ($pedidoDestino !== false && $pedidoDestino > 0) {
+            $parametrosDestino = '&pedido=' . $pedidoDestino;
+        }
+    }
+    header('Location: ./nao-logado.php?destino=' . rawurlencode($destino) . $parametrosDestino);
     exit;
 }
 

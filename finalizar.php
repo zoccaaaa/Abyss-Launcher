@@ -2,6 +2,8 @@
 require './data/auth.php';
 require_once __DIR__ . '/data/inventario.php';
 require_once __DIR__ . '/data/carrinho.php';
+require_once __DIR__ . '/data/pdo.php';
+require_once __DIR__ . '/data/pagamentos.php';
 inventarioSemear($conn);
 
 $itensCarrinho = is_array($_SESSION['carrinho'] ?? null) ? $_SESSION['carrinho'] : [];
@@ -10,10 +12,49 @@ if (!$itensCarrinho) {
     exit;
 }
 
+$erroCheckout = $_SESSION['erro_checkout'] ?? '';
+unset($_SESSION['erro_checkout']);
+$csrfCheckout = $_SESSION['csrf_checkout'] ?? '';
+if (!is_string($csrfCheckout) || $csrfCheckout === '') {
+    $_SESSION['csrf_checkout'] = bin2hex(random_bytes(32));
+}
+
 $consultaPerfil = $conn->prepare('SELECT cep FROM usuarios WHERE id_usuario=? LIMIT 1');
 $consultaPerfil->bind_param('i', $_SESSION['usuario_id']);
 $consultaPerfil->execute();
 $cepPerfil = (string) ($consultaPerfil->get_result()->fetch_assoc()['cep'] ?? '');
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'criar_pedido') {
+    $csrfRecebido = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
+    if (!hash_equals($_SESSION['csrf_checkout'], $csrfRecebido)) {
+        $_SESSION['erro_checkout'] = 'Sua sessão expirou. Revise o pedido e tente novamente.';
+        header('Location: ./finalizar.php');
+        exit;
+    }
+
+    try {
+        $pedidoId = pagamentosCriarPedido(
+            abyssPdo(),
+            (int) $_SESSION['usuario_id'],
+            $itensCarrinho,
+            is_string($_SESSION['cupom'] ?? null) ? $_SESSION['cupom'] : null,
+            $cepPerfil
+        );
+        $_SESSION['carrinho'] = [];
+        unset($_SESSION['cupom']);
+        header('Location: ./pagamento.php?pedido=' . $pedidoId);
+        exit;
+    } catch (RuntimeException $erro) {
+        $_SESSION['erro_checkout'] = $erro->getMessage();
+    } catch (Throwable $erro) {
+        error_log('Falha ao criar pedido pendente: ' . $erro->getMessage());
+        $_SESSION['erro_checkout'] = 'Não foi possível registrar o pedido. Tente novamente.';
+    }
+
+    header('Location: ./finalizar.php');
+    exit;
+}
+
 $resumo = carrinhoResumo($itensCarrinho, $_SESSION['cupom'] ?? null, $cepPerfil);
 $errosEstoque = [];
 
@@ -59,6 +100,10 @@ $e = static fn ($valor): string => htmlspecialchars((string) $valor, ENT_QUOTES,
         <?php foreach ($errosEstoque as $erroEstoque): ?>
             <p class="aviso-checkout" role="alert"><?= $e($erroEstoque) ?> <a href="./Carrinho-nv.php">Revise o carrinho</a>.</p>
         <?php endforeach; ?>
+
+        <?php if ($erroCheckout !== ''): ?>
+            <p class="aviso-checkout" role="alert"><?= $e($erroCheckout) ?></p>
+        <?php endif; ?>
 
         <?php if ($resumo['frete'] === null): ?>
             <p class="aviso-checkout" role="alert">Cadastre um CEP válido no seu <a href="./perfil.php#editar-perfil">perfil</a> para calcular o frete dos itens físicos.</p>
@@ -113,7 +158,11 @@ $e = static fn ($valor): string => htmlspecialchars((string) $valor, ENT_QUOTES,
 
                 <div class="total-pedido"><span>Total a pagar</span><strong><?= carrinhoDinheiro($resumo['total']) ?></strong></div>
                 <?php if ($podeContinuar): ?>
-                    <a class="confirmar-pedido" href="./pagamento.php">Ir para pagamento <span aria-hidden="true">›</span></a>
+                    <form method="post" action="./finalizar.php">
+                        <input type="hidden" name="csrf_token" value="<?= $e($_SESSION['csrf_checkout']) ?>">
+                        <input type="hidden" name="acao" value="criar_pedido">
+                        <button class="confirmar-pedido" type="submit">Criar pedido e ver PIX demonstrativo <span aria-hidden="true">›</span></button>
+                    </form>
                 <?php else: ?>
                     <a class="confirmar-pedido checkout-indisponivel" href="<?= $resumo['frete'] === null ? './perfil.php#editar-perfil' : './Carrinho-nv.php' ?>">Corrigir antes de continuar</a>
                 <?php endif; ?>

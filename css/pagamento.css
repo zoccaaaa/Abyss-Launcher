@@ -87,3 +87,47 @@ body { min-height: 100vh; background: #191818; color: #f5f5f5; font-family: 'Pop
 .erro-pagamento{margin:0 0 12px;padding:12px 15px;border:1px solid #795844;border-radius:9px;background:#30251d;color:#f0d7b6;font-size:12px;}
 .erro-pagamento a{color:#e0b9f1;text-underline-offset:3px;}
 .botao-simular:disabled{cursor:not-allowed;opacity:.5;transform:none;box-shadow:none;}
+.painel-pedido{width:min(100%,900px);margin:0 auto;padding:clamp(24px,5vw,48px);border:1px solid #39353e;border-radius:14px;background:#050505}
+.painel-pedido h1{font-size:clamp(26px,3.4vw,36px);font-weight:600;line-height:1.2}
+.painel-pedido>.instrucao{max-width:none;margin-bottom:22px}
+.link-historico-pagamento{color:#d2cbd8;font-size:11px;text-underline-offset:4px}
+.link-historico-pagamento:hover{color:#d7b8f4}
+.status-pagamento{margin:20px 0;padding:16px 18px;border:1px solid #756044;border-radius:10px;background:#2c251d}
+.status-pagamento strong{color:#f0d7a4;font-size:13px}
+.status-pagamento p{margin-top:5px;color:#d4c6ae;font-size:11px;line-height:1.7}
+.status-pagamento.status-pago{border-color:#3e7250;background:#1d3023}
+.status-pagamento.status-pago strong{color:#a7e0b3}
+.status-pagamento.status-pago p{color:#c4d8c8}
+.status-pagamento.status-recusado{border-color:#734747;background:#321f1f}
+.status-pagamento.status-recusado strong{color:#f0aaaa}
+.status-pagamento.status-recusado p{color:#dfc0c0}
+.itens-pedido-pagamento{margin-top:22px;padding:17px;border:1px solid #39353e;border-radius:10px;background:#1b191d}
+.itens-pedido-pagamento h2{margin-bottom:10px;font-size:13px}
+.linha-item-pagamento{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px solid #38343c}
+.linha-item-pagamento>div{display:grid;gap:4px}
+.linha-item-pagamento strong{font-size:11px}
+.linha-item-pagamento span{color:#aaa5af;font-size:10px}
+.painel-pedido>.resumo-pagamento{width:100%;margin:16px 0;padding:15px 17px}
+.painel-pedido>.resumo-pagamento span{display:flex;justify-content:space-between;gap:12px}
+.painel-pedido>.resumo-pagamento span strong{color:#e3cff2}
+.painel-pedido>.resumo-pagamento strong{display:inline;margin:0;padding:0;border:0;color:#e3cff2;font-size:11px}
+.pix-demonstrativo{margin-top:18px;padding:22px;border:1px solid #49424f;border-radius:12px;background:#17151a}
+.pix-demonstrativo .selo-demo{display:inline-block;margin:0 0 12px;color:#dfb7b7}
+.pix-demonstrativo h2{font-size:16px}
+.qr-demonstrativo{display:flex;width:190px;height:190px;align-items:center;justify-content:center;flex-direction:column;gap:5px;margin:17px auto;padding:18px;border:8px solid #fff;outline:1px solid #aaa;border-radius:7px;background:repeating-conic-gradient(#29232e 0 25%,#fff 0 50%) 0 0/24px 24px;color:#c98bdf;text-align:center;box-shadow:inset 0 0 0 20px #fff}
+.qr-demonstrativo span,.qr-demonstrativo strong,.qr-demonstrativo small{padding:3px 6px;background:#17151a}
+.qr-demonstrativo span{font-size:12px;font-weight:700}
+.qr-demonstrativo strong{font-size:20px}
+.qr-demonstrativo small{font-size:8px;font-weight:700}
+.pix-demonstrativo>p{max-width:620px;margin:8px auto;color:#c2bec5;font-size:11px;line-height:1.7}
+.pix-demonstrativo label{display:block;margin-top:16px;color:#d4c9dd;font-size:11px;font-weight:600}
+.campo-pix{display:flex;gap:8px;margin-top:7px}
+.campo-pix textarea{flex:1;min-width:0;padding:10px;border:1px solid #49434f;border-radius:8px;background:#0d0c0e;color:#e5d7ee;font:11px monospace;resize:vertical;overflow-wrap:anywhere}
+.campo-pix button,.acoes-pedido .botao-inicio{width:auto;min-width:100px;min-height:40px;margin:0;padding:9px 14px;border:1px solid #806596;border-radius:20px;background:#36283f;color:#f0dcff;font:600 11px 'Poppins',sans-serif;cursor:pointer}
+.campo-pix button:hover{background:#493453}
+.pix-demonstrativo .aviso-pix{margin-top:12px;color:#e2bdbd;font-size:10px}
+.motivo-recusa-pagamento{margin-top:14px;padding:13px;border:1px solid #734747;border-radius:8px;color:#e6bebe;font-size:11px}
+.acoes-pedido{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:16px;margin-top:24px}
+.acoes-pedido .botao-inicio{width:auto;margin:0;text-decoration:none}
+.link-historico-pagamento:focus-visible,.campo-pix button:focus-visible{outline:2px solid #c6a4e6;outline-offset:3px}
+@media(max-width:600px){.pagina-pagamento{width:calc(100% - 28px)}.painel-pedido{padding:22px 16px}.pix-demonstrativo{padding:16px}.campo-pix{align-items:stretch;flex-direction:column}.campo-pix button{width:100%}}

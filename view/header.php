@@ -77,7 +77,7 @@ foreach ($catalogoBusca as $slugBusca => $itemBusca) {
 }
 unset($catalogoBusca, $arquivoJogosBusca, $slugBusca, $itemBusca, $nomeBusca, $precoBusca, $valoresBusca, $generosBusca);
 ?>
-<header>
+<header class="header-navegacao">
     <div class="esquerda">
       <img class="logo-abyss" src="<?= htmlspecialchars($imagemLogo, ENT_QUOTES, 'UTF-8') ?>" alt="Abyss Launcher">
       <a href="./index.php" class="<?= $paginaAtual === 'index.php' ? 'ativo' : '' ?>">Início</a>
@@ -110,6 +110,9 @@ unset($catalogoBusca, $arquivoJogosBusca, $slugBusca, $itemBusca, $nomeBusca, $p
             <a href="./perfil.php#editar-perfil">Editar perfil</a>
             <a class="opcao-favoritos" href="<?= htmlspecialchars($URL_FAVORITOS ?? './favoritos.php', ENT_QUOTES, 'UTF-8') ?>">Favoritos</a>
             <a class="opcao-biblioteca" href="<?= htmlspecialchars($URL_BIBLIOTECA ?? './biblioteca.php', ENT_QUOTES, 'UTF-8') ?>">Biblioteca</a>
+            <a class="opcao-notificacoes" href="./notificacoes.php">
+              Notificações <span class="contador-notificacoes" data-contador-notificacoes aria-label="Notificações não lidas" hidden></span>
+            </a>
             <a href="./Carrinho-nv.php">Carrinho</a>
             <a href="./data/sair.php">Sair</a>
           <?php else: ?>
@@ -132,6 +135,37 @@ document.addEventListener('click', (evento) => {
   });
 });
 </script>
+
+<?php if ($usuarioLogado): ?>
+<script>
+(function () {
+  const badge = document.querySelector('[data-contador-notificacoes]');
+  if (!badge) return;
+
+  async function atualizarNotificacoes() {
+    try {
+      const resposta = await fetch('./data/notificacoes_count_api.php', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Accept': 'application/json' }
+      });
+      if (!resposta.ok) throw new Error('Não foi possível atualizar as notificações.');
+      const dados = await resposta.json();
+      if (!dados.success || !Number.isInteger(dados.nao_lidas)) {
+        throw new Error(dados.error || dados.erro || 'Resposta inválida do servidor.');
+      }
+      badge.textContent = dados.nao_lidas > 99 ? '99+' : String(dados.nao_lidas);
+      badge.hidden = dados.nao_lidas < 1;
+    } catch (erro) {
+      console.error(erro);
+    }
+  }
+
+  atualizarNotificacoes();
+  window.setInterval(atualizarNotificacoes, 60000);
+})();
+</script>
+<?php endif; ?>
 
 <script>
 (function () {

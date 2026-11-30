@@ -520,3 +520,139 @@ aside a.tag{
     font-weight: 700;
   }
 }
+
+@media (max-width: 760px){
+  .banner .bar{
+    gap: 8px;
+    padding: 10px 14px;
+    flex-wrap: wrap;
+  }
+
+  .banner .bar .tabs{
+    gap: 6px;
+  }
+
+  .banner .bar .tabs a{
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  .midia-vista{
+    inset: 0 0 84px;
+    padding: 12px 8px 0;
+    flex-direction: column;
+  }
+
+  .midia-lista{
+    padding: 0;
+    flex-direction: row;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .thumb{
+    width: min(27vw, 110px);
+    padding: 6px 4px;
+    font-size: 11px;
+  }
+
+  .thumb .midia{
+    font-size: 2.2px;
+  }
+
+  .midia-centro{
+    width: 100%;
+    min-height: 0;
+    padding: 0 4px;
+  }
+
+  .palco .midia{
+    font-size: clamp(7px, 2.5vw, 12.5px);
+  }
+
+  .wrap{
+    max-width: 620px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin: 16px auto;
+  }
+
+  .wrap main,
+  .wrap aside{
+    min-width: 0;
+  }
+
+  .footer .pt1{
+    padding: 32px 16px;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .footer .pt1 .esquerda,
+  .footer .pt1 .direita{
+    width: 100%;
+  }
+
+  .footer .pt1 .esquerda{
+    align-items: flex-start;
+  }
+
+  .footer .pt1 .esquerda p{
+    text-align: left;
+  }
+
+  .footer .pt1 .direita{
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .footer .pt1 .direita .texto{
+    min-width: 0;
+    flex: 1 1 80px;
+    align-items: flex-start;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 480px){
+  .banner.banner--fisico{
+    height: 520px;
+  }
+
+  .midia-vista{
+    inset: 0 0 104px;
+  }
+
+  .banner .bar{
+    align-items: stretch;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 12px;
+  }
+
+  .banner .bar .tabs{
+    width: 100%;
+  }
+
+  .banner .bar .tabs a{
+    flex: 1;
+    text-align: center;
+  }
+
+  .wrap{
+    padding: 0 12px;
+  }
+
+  .wrap .card{
+    padding: 14px;
+  }
+
+  .wrap .comentarios .com-form .com-linha{
+    grid-template-columns: minmax(0, 1fr) 100px;
+  }
+
+  .wrap .comentarios .com-form .com-linha > *{
+    min-width: 0;
+  }
+}

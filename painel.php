@@ -1,6 +1,8 @@
 <?php
 require './data/auth.php';
 require_once __DIR__ . '/data/inventario.php';
+require_once __DIR__ . '/data/pdo.php';
+require_once __DIR__ . '/data/pagamentos.php';
 inventarioSemear($conn);
 
 if (empty($_SESSION['csrf_painel'])) {
@@ -10,6 +12,85 @@ if (empty($_SESSION['csrf_painel'])) {
 function painelTamanhoTexto(string $texto): int
 {
     return function_exists('mb_strlen') ? mb_strlen($texto, 'UTF-8') : strlen($texto);
+}
+
+$feedbackPagamentos = $_SESSION['feedback_pagamentos'] ?? '';
+unset($_SESSION['feedback_pagamentos']);
+
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST'
+    && in_array($_POST['acao'] ?? '', ['revisar_pagamento', 'cadastrar_keys', 'notificar_clientes'], true)
+) {
+    $csrfRecebido = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
+    if (!hash_equals($_SESSION['csrf_painel'], $csrfRecebido)) {
+        $_SESSION['feedback_pagamentos'] = 'Sua sessão expirou. Atualize a página e tente novamente.';
+    } else {
+        try {
+            $pdoPagamentos = abyssPdo();
+            if (($_POST['acao'] ?? '') === 'revisar_pagamento') {
+                $pedidoId = filter_var($_POST['id_pedido'] ?? null, FILTER_VALIDATE_INT);
+                $decisao = is_string($_POST['decisao'] ?? null) ? $_POST['decisao'] : '';
+                $motivo = is_string($_POST['motivo'] ?? null) ? trim($_POST['motivo']) : '';
+                if ($pedidoId === false || $pedidoId < 1) {
+                    throw new InvalidArgumentException('Pedido inválido.');
+                }
+                pagamentosDecidirPedido(
+                    $pdoPagamentos,
+                    $pedidoId,
+                    (int) $_SESSION['usuario_id'],
+                    $decisao,
+                    $motivo
+                );
+                $_SESSION['feedback_pagamentos'] = $decisao === 'aprovar'
+                    ? 'Pagamento aprovado; as keys digitais foram liberadas na biblioteca do cliente.'
+                    : 'Pagamento recusado. O cliente foi notificado e o estoque reservado foi restaurado.';
+            } elseif (($_POST['acao'] ?? '') === 'cadastrar_keys') {
+                $slugJogo = is_string($_POST['slug_jogo'] ?? null) ? trim($_POST['slug_jogo']) : '';
+                $linhasKeys = is_string($_POST['keys'] ?? null) ? $_POST['keys'] : '';
+                $quantidadeKeys = pagamentosAdicionarChaves(
+                    $pdoPagamentos,
+                    (int) $_SESSION['usuario_id'],
+                    $slugJogo,
+                    $linhasKeys
+                );
+                $_SESSION['feedback_pagamentos'] = $quantidadeKeys . ' key(s) cadastrada(s) para o estoque digital.';
+            } else {
+                $tituloNotificacao = is_string($_POST['titulo_notificacao'] ?? null)
+                    ? trim($_POST['titulo_notificacao'])
+                    : '';
+                $descricaoNotificacao = is_string($_POST['descricao_notificacao'] ?? null)
+                    ? trim($_POST['descricao_notificacao'])
+                    : '';
+                if ($tituloNotificacao === '' || $descricaoNotificacao === ''
+                    || painelTamanhoTexto($tituloNotificacao) > 150
+                    || painelTamanhoTexto($descricaoNotificacao) > 500
+                ) {
+                    throw new InvalidArgumentException('Informe título e descrição com até 150 e 500 caracteres.');
+                }
+                $notificarClientes = $pdoPagamentos->prepare(
+                    "INSERT INTO notificacoes (id_usuario, tipo, titulo, descricao)
+                     SELECT id_usuario, 'promocao', :titulo, :descricao
+                     FROM usuarios WHERE tipo='usuario' AND ativo=1"
+                );
+                $notificarClientes->execute([
+                    'titulo' => $tituloNotificacao,
+                    'descricao' => $descricaoNotificacao,
+                ]);
+                $_SESSION['feedback_pagamentos'] = 'Notificação enviada para ' . $notificarClientes->rowCount() . ' cliente(s).';
+            }
+        } catch (InvalidArgumentException | RuntimeException $erro) {
+            $_SESSION['feedback_pagamentos'] = $erro->getMessage();
+        } catch (Throwable $erro) {
+            error_log('Falha ao gerenciar pagamentos no painel: ' . $erro->getMessage());
+            $_SESSION['feedback_pagamentos'] = 'Não foi possível concluir a operação. Tente novamente.';
+        }
+    }
+
+    $destinoPainel = isset($_POST['id_pedido'])
+        ? '#pedido-' . (int) $_POST['id_pedido']
+        : (($_POST['acao'] ?? '') === 'notificar_clientes' ? '#notificar-clientes' : '#keys');
+    header('Location: ./painel.php?secao=vendas' . $destinoPainel);
+    exit;
 }
 
 $feedbackProdutos = $_SESSION['feedback_produtos'] ?? '';
@@ -225,7 +306,50 @@ $usuariosPainel = $resultadoUsuarios->fetch_all(MYSQLI_ASSOC);
 $consultaAtivos = $conn->query('SELECT COUNT(*) AS total FROM usuarios WHERE ativo=1');
 $totalUsuariosAtivos = (int) $consultaAtivos->fetch_assoc()['total'];
 
-$selecao = $_GET['secao'] ?? 'painel';
+$pdoPagamentos = abyssPdo();
+$consultaPedidosPainel = $pdoPagamentos->query(
+    "SELECT p.id_pedido, p.id_usuario, p.data_pedido, p.valor_total, p.valor_pix,
+            p.status_pagamento, p.validado_em, p.motivo_recusa, u.nome AS cliente, u.email,
+            (SELECT GROUP_CONCAT(CONCAT(j.nome, ' ×', i.quantidade) ORDER BY i.id_itens_pedido SEPARATOR ', ')
+             FROM itens_pedido i
+             INNER JOIN jogos j ON j.id_jogo=i.id_jogo
+             WHERE i.id_pedido=p.id_pedido) AS jogos
+     FROM pedidos p
+     INNER JOIN usuarios u ON u.id_usuario=p.id_usuario
+     ORDER BY (p.status_pagamento='aguardando_pagamento') DESC, p.data_pedido DESC, p.id_pedido DESC"
+);
+$pedidosPainel = $consultaPedidosPainel->fetchAll();
+$pedidosPendentes = array_values(array_filter(
+    $pedidosPainel,
+    static fn (array $pedido): bool => $pedido['status_pagamento'] === 'aguardando_pagamento'
+));
+$historicoPagamentos = array_values(array_filter(
+    $pedidosPainel,
+    static fn (array $pedido): bool => $pedido['status_pagamento'] !== 'aguardando_pagamento'
+));
+$pedidosAprovados = array_values(array_filter(
+    $pedidosPainel,
+    static fn (array $pedido): bool => $pedido['status_pagamento'] === 'pago'
+));
+$receitaAprovada = array_sum(array_map(
+    static fn (array $pedido): float => (float) $pedido['valor_total'],
+    $pedidosAprovados
+));
+$ticketMedio = $pedidosAprovados
+    ? $receitaAprovada / count($pedidosAprovados)
+    : 0.0;
+$consultaKeysDisponiveis = $pdoPagamentos->query(
+    "SELECT j.slug, COUNT(k.id_chave) AS disponiveis
+     FROM jogos j
+     LEFT JOIN chaves_jogo k ON k.id_jogo=j.id_jogo AND k.status='disponivel'
+     GROUP BY j.id_jogo, j.slug"
+);
+$keysDisponiveis = [];
+foreach ($consultaKeysDisponiveis->fetchAll() as $linhaKeys) {
+    $keysDisponiveis[$linhaKeys['slug']] = (int) $linhaKeys['disponiveis'];
+}
+
+$selecao = is_string($_GET['secao'] ?? null) ? $_GET['secao'] : 'painel';
 
 $secoes = ['painel', 'produtos', 'usuarios', 'vendas'];
 
@@ -623,36 +747,149 @@ if (!in_array($selecao, $secoes, true)) {
                 <h1>Vendas</h1>
                 <p>Receita e pedidos registrados.</p>
             </div>
+            <?php if ($feedbackPagamentos !== ''): ?>
+                <p class="feedback-pagamentos" role="status"><?= htmlspecialchars($feedbackPagamentos, ENT_QUOTES, 'UTF-8') ?></p>
+            <?php endif; ?>
 
             <div class="resumos">
-                <div class="resumo"><h2>Receita registrada</h2><p>R$ 0,00</p></div>
-                <div class="resumo"><h2>Pedidos concluídos</h2><p>0</p></div>
-                <div class="resumo"><h2>Ticket médio</h2><p>R$ 0,00</p></div>
+                <div class="resumo"><h2>Receita aprovada</h2><p>R$ <?= number_format($receitaAprovada, 2, ',', '.') ?></p></div>
+                <div class="resumo"><h2>Pedidos aprovados</h2><p><?= count($pedidosAprovados) ?></p></div>
+                <div class="resumo"><h2>Aguardando validação</h2><p><?= count($pedidosPendentes) ?></p></div>
+                <div class="resumo"><h2>Ticket médio</h2><p>R$ <?= number_format($ticketMedio, 2, ',', '.') ?></p></div>
             </div>
 
-            <section class="grafico-vendas" aria-label="Receita mensal nos últimos 12 meses">
-                <h2>Receita mensal - Últimos 12 meses</h2>
-
-                <div class="barras-vendas"><p class="estado-vazio">Nenhuma venda registrada.</p></div>
+            <section class="historico-vendas gestao-pagamentos" aria-labelledby="titulo-pendentes">
+                <h2 id="titulo-pendentes">Pagamentos aguardando aprovação</h2>
+                <?php if (!$pedidosPendentes): ?>
+                    <p class="estado-vazio">Não há pagamentos pendentes.</p>
+                <?php else: ?>
+                    <div class="tabela-vendas">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th class="coluna-tabela">Pedido / data</th>
+                                    <th class="coluna-tabela">Cliente</th>
+                                    <th class="coluna-tabela">Jogos</th>
+                                    <th class="coluna-tabela">Valor</th>
+                                    <th class="coluna-tabela">PIX demo</th>
+                                    <th class="coluna-tabela">Validar</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($pedidosPendentes as $pedido): ?>
+                                    <?php $idPedidoPainel = (int) $pedido['id_pedido']; ?>
+                                    <tr id="pedido-<?= $idPedidoPainel ?>" class="<?= isset($_GET['pedido_id']) && (int) $_GET['pedido_id'] === $idPedidoPainel ? 'pedido-destacado' : '' ?>">
+                                        <td class="celula-tabela">
+                                            <strong>#<?= $idPedidoPainel ?></strong>
+                                            <small><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $pedido['data_pedido'])), ENT_QUOTES, 'UTF-8') ?></small>
+                                        </td>
+                                        <td class="celula-tabela">
+                                            <?= htmlspecialchars($pedido['cliente'], ENT_QUOTES, 'UTF-8') ?>
+                                            <small><?= htmlspecialchars($pedido['email'], ENT_QUOTES, 'UTF-8') ?></small>
+                                        </td>
+                                        <td class="celula-tabela"><?= htmlspecialchars($pedido['jogos'] ?: 'Itens indisponíveis', ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td class="celula-tabela">R$ <?= number_format((float) $pedido['valor_total'], 2, ',', '.') ?></td>
+                                        <td class="celula-tabela">R$ <?= number_format((float) $pedido['valor_pix'], 2, ',', '.') ?><small>Não comprova pagamento</small></td>
+                                        <td class="celula-tabela acoes-pagamento-admin">
+                                            <form method="post" action="./painel.php?secao=vendas#pedido-<?= $idPedidoPainel ?>">
+                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_painel'], ENT_QUOTES, 'UTF-8') ?>">
+                                                <input type="hidden" name="acao" value="revisar_pagamento">
+                                                <input type="hidden" name="id_pedido" value="<?= $idPedidoPainel ?>">
+                                                <input type="hidden" name="decisao" value="aprovar">
+                                                <button type="submit" class="aprovar-pagamento">Aprovar</button>
+                                            </form>
+                                            <form method="post" action="./painel.php?secao=vendas#pedido-<?= $idPedidoPainel ?>">
+                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_painel'], ENT_QUOTES, 'UTF-8') ?>">
+                                                <input type="hidden" name="acao" value="revisar_pagamento">
+                                                <input type="hidden" name="id_pedido" value="<?= $idPedidoPainel ?>">
+                                                <input type="hidden" name="decisao" value="recusar">
+                                                <label class="sr-only" for="motivo-<?= $idPedidoPainel ?>">Motivo da recusa</label>
+                                                <input id="motivo-<?= $idPedidoPainel ?>" name="motivo" maxlength="500" placeholder="Motivo obrigatório" required>
+                                                <button type="submit" class="recusar-pagamento">Recusar</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
             </section>
 
-            <section class="historico-vendas">
-                <h2>Histórico de pedido</h2>
-
+            <section class="historico-vendas gestao-pagamentos">
+                <h2>Histórico de pagamentos</h2>
                 <div class="tabela-vendas">
                     <table>
                         <thead>
                             <tr>
                                 <th class="coluna-tabela">Pedido</th>
-                                <th class="coluna-tabela">Cliente</th>
+                                <th class="coluna-tabela">Cliente / jogos</th>
                                 <th class="coluna-tabela">Data</th>
-                                <th class="coluna-tabela">Status</th>
+                                <th class="coluna-tabela">Status / decisão</th>
                                 <th class="coluna-tabela">Total</th>
                             </tr>
                         </thead>
-                        <tbody><tr><td class="celula-tabela" colspan="5">Nenhum pedido registrado.</td></tr></tbody>
+                        <tbody>
+                            <?php foreach ($historicoPagamentos as $pedido): ?>
+                                <?php $pedidoPago = $pedido['status_pagamento'] === 'pago'; ?>
+                                <tr>
+                                    <td class="celula-tabela">#<?= (int) $pedido['id_pedido'] ?></td>
+                                    <td class="celula-tabela">
+                                        <?= htmlspecialchars($pedido['cliente'], ENT_QUOTES, 'UTF-8') ?>
+                                        <small><?= htmlspecialchars($pedido['jogos'] ?: 'Itens indisponíveis', ENT_QUOTES, 'UTF-8') ?></small>
+                                    </td>
+                                    <td class="celula-tabela"><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $pedido['data_pedido'])), ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td class="celula-tabela">
+                                        <?= $pedidoPago ? 'Pago' : 'Recusado' ?>
+                                        <small><?= $pedido['validado_em'] ? htmlspecialchars(date('d/m/Y H:i', strtotime((string) $pedido['validado_em'])), ENT_QUOTES, 'UTF-8') : '' ?></small>
+                                        <?php if (!$pedidoPago && $pedido['motivo_recusa']): ?>
+                                            <small><?= htmlspecialchars($pedido['motivo_recusa'], ENT_QUOTES, 'UTF-8') ?></small>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="celula-tabela">R$ <?= number_format((float) $pedido['valor_total'], 2, ',', '.') ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                            <?php if (!$historicoPagamentos): ?>
+                                <tr><td class="celula-tabela" colspan="5">Nenhum pagamento analisado ainda.</td></tr>
+                            <?php endif; ?>
+                        </tbody>
                     </table>
                 </div>
+            </section>
+
+            <section class="historico-vendas gestao-pagamentos" id="keys">
+                <h2>Estoque de keys digitais</h2>
+                <p class="texto-keys-admin">Cadastre keys reais, uma por linha. Se o estoque digital estiver maior que as keys cadastradas, o sistema completa o saldo com keys ABYSS-DEMO fictícias, sem ativação de jogos reais. Keys reais são reservadas antes das demonstrativas.</p>
+                <form method="post" action="./painel.php?secao=vendas#keys" class="form-keys-admin">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_painel'], ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="acao" value="cadastrar_keys">
+                    <label for="slug-jogo-keys">Jogo</label>
+                    <select id="slug-jogo-keys" name="slug_jogo" required>
+                        <option value="">Selecione um jogo</option>
+                        <?php foreach ($jogosPainel as $slugKey => $jogoKey): ?>
+                            <option value="<?= htmlspecialchars($slugKey, ENT_QUOTES, 'UTF-8') ?>">
+                                <?= htmlspecialchars($jogoKey['nome'], ENT_QUOTES, 'UTF-8') ?> — <?= $keysDisponiveis[$slugKey] ?? 0 ?> disponíveis
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <label for="linhas-keys">Keys (uma por linha)</label>
+                    <textarea id="linhas-keys" name="keys" rows="5" maxlength="128000" required></textarea>
+                    <button type="submit">Cadastrar keys</button>
+                </form>
+            </section>
+
+            <section class="historico-vendas gestao-pagamentos" id="notificar-clientes">
+                <h2>Enviar promoção ou atualização</h2>
+                <p class="texto-keys-admin">A mensagem será enviada como notificação para todas as contas de cliente ativas.</p>
+                <form method="post" action="./painel.php?secao=vendas#notificar-clientes" class="form-keys-admin">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_painel'], ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="acao" value="notificar_clientes">
+                    <label for="titulo-notificacao">Título</label>
+                    <input id="titulo-notificacao" name="titulo_notificacao" maxlength="150" required>
+                    <label for="descricao-notificacao">Descrição</label>
+                    <textarea id="descricao-notificacao" name="descricao_notificacao" rows="4" maxlength="500" required></textarea>
+                    <button type="submit">Enviar notificação</button>
+                </form>
             </section>
 
         </section>
