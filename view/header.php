@@ -1,48 +1,87 @@
 <?php
-require_once dirname(__DIR__) . '/config.php';
-// Carrega o catálogo (require devolve o array; include_once não devolve nada se já foi carregado)
-$catalogoBusca = $jogos ?? require __DIR__ . "/../data/jogos.php";
 
-// Monta a lista da busca SEM reutilizar $j / $i, que pertencem ao index.php.
-// Aceita os dois formatos de catálogo: o da biblioteca (nome) e o da loja (titulo/condicoes).
+$pastaImagens = './img';
+
+
+$imagemLogo         = $pastaImagens . '/logo.png';   
+$imagemPerfilPadrao = $pastaImagens . '/PERFIL.png';  
+
+$usuarioLogado = !empty($_SESSION['usuario_id']);
+$tipoUsuario = $_SESSION['usuario_tipo'] ?? '';
+
+if ($usuarioLogado) {
+    require_once __DIR__ . '/../data/conexao.php';
+    $consultaCabecalho = $conn->prepare('SELECT nome, tipo, ativo, foto_perfil FROM usuarios WHERE id_usuario=?');
+    $consultaCabecalho->bind_param('i', $_SESSION['usuario_id']);
+    $consultaCabecalho->execute();
+    $usuarioCabecalho = $consultaCabecalho->get_result()->fetch_assoc();
+
+    if (!$usuarioCabecalho || (int) $usuarioCabecalho['ativo'] !== 1) {
+        $_SESSION = [];
+        session_destroy();
+        $usuarioLogado = false;
+        $tipoUsuario = '';
+    } else {
+        $_SESSION['usuario_nome'] = $usuarioCabecalho['nome'];
+        $_SESSION['usuario_tipo'] = $usuarioCabecalho['tipo'];
+        $tipoUsuario = $usuarioCabecalho['tipo'];
+    }
+}
+
+$usuarioAdmin = $usuarioLogado && $tipoUsuario === 'admin';
+$fotoCabecalhoPadrao = !$usuarioLogado || empty($usuarioCabecalho['foto_perfil']);
+$fotoCabecalho = !$fotoCabecalhoPadrao ? './' . ltrim($usuarioCabecalho['foto_perfil'], '/') : $imagemPerfilPadrao;
+$paginaAtual = basename($_SERVER['PHP_SELF'] ?? '');
+
+
+$baseJogoBusca = $paginaJogo ?? $URL_JOGO ?? './jogo.php';
+$sepBusca = strpos($baseJogoBusca, '?') === false ? '?' : '&';
+
+
+$catalogoBusca = $jogos ?? null;
+if (!is_array($catalogoBusca)) {
+    $arquivoJogosBusca = __DIR__ . '/../data/jogos.php';
+    $catalogoBusca = file_exists($arquivoJogosBusca) ? require $arquivoJogosBusca : [];
+}
+
+
 $itensBusca = [];
-foreach ($catalogoBusca as $slug => $item) {
-    $nome = $item["titulo"] ?? $item["nome"] ?? "";
+foreach ($catalogoBusca as $slugBusca => $itemBusca) {
+    $nomeBusca = $itemBusca["titulo"] ?? $itemBusca["nome"] ?? "";
 
-    $preco = $item["preco"] ?? "";
-    if (!empty($item["condicoes"]) && is_array($item["condicoes"])) {
-        $menorPreco = min(array_column($item["condicoes"], "preco"));
-        $preco = "A partir de R$ " . number_format($menorPreco, 2, ",", ".");
+    $precoBusca = $itemBusca["preco"] ?? "";
+    $valoresBusca = array_column($itemBusca["condicoes"] ?? [], "preco");
+    if (isset($itemBusca["digital"])) $valoresBusca[] = $itemBusca["digital"];
+    if ($valoresBusca) {
+        $precoBusca = "A partir de R$ " . number_format(min($valoresBusca), 2, ",", ".");
     }
 
-    $generos = $item["generos"] ?? $item["genero"] ?? "";
-    if (is_array($generos)) {
-        $generos = implode(", ", $generos);
+    $generosBusca = $itemBusca["generos"] ?? $itemBusca["genero"] ?? "";
+    if (is_array($generosBusca)) {
+        $generosBusca = implode(", ", $generosBusca);
     }
-
-    // "id" do jogo na tela do jogo (se o catálogo não tiver, usa a própria chave)
-    $idJogo = $item["id"] ?? $slug;
 
     $itensBusca[] = [
-        "id"      => $slug,
-        "nome"    => $nome,
-        "generos" => $generos,
-        "preco"   => $preco,
-        "img"     => trim((string)($item["img"] ?? $item["imagem"] ?? "")),
-        "url"     => $paginaJogo . "?id=" . urlencode((string)$idJogo),
+        "id"      => $slugBusca,
+        "nome"    => $nomeBusca,
+        "generos" => $generosBusca,
+        "preco"   => $precoBusca,
+        "img"     => trim((string)($itemBusca["img"] ?? $itemBusca["imagem"] ?? "")),
+        "url"     => $baseJogoBusca . $sepBusca . "id=" . urlencode((string)($itemBusca["id"] ?? $slugBusca)),
     ];
 }
-unset($slug, $item, $idJogo, $nome, $preco, $generos, $menorPreco, $catalogoBusca);
+unset($catalogoBusca, $arquivoJogosBusca, $slugBusca, $itemBusca, $nomeBusca, $precoBusca, $valoresBusca, $generosBusca);
 ?>
 <header>
     <div class="esquerda">
-      <a href="index.php" class="<?= ($paginaAtual ?? "inicio") === "inicio" ? "ativo" : "" ?>">Inicio</a>
-      <a href="">Catalogo</a>
-      <a href="">Sobre nós</a>
+      <img class="logo-abyss" src="<?= htmlspecialchars($imagemLogo, ENT_QUOTES, 'UTF-8') ?>" alt="Abyss Launcher">
+      <a href="./index.php" class="<?= $paginaAtual === 'index.php' ? 'ativo' : '' ?>">Início</a>
+      <a href="./index.php#catalogo">Catálogo</a>
+      <a href="./sobre.php" class="<?= $paginaAtual === 'sobre.php' ? 'ativo' : '' ?>">Sobre nós</a>
     </div>
 
     <div class="meio">
-      <input type="search" class="pesquisa" id="pesquisaHeader" aria-label="Pesquisar" placeholder="Pesquisar jogos" autocomplete="off">
+      <input type="search" class="pesquisa" id="pesquisaHeader" aria-label="Pesquisar" placeholder="" autocomplete="off">
       <button type="button" class="botao-pesquisa" aria-label="Buscar">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="10.8" cy="10.8" r="6.3"></circle>
@@ -54,16 +93,28 @@ unset($slug, $item, $idJogo, $nome, $preco, $generos, $menorPreco, $catalogoBusc
 
     <div class="direita">
       <details class="menu-perfil">
-        <summary aria-label="Abrir opções do perfil">
-          <img src="img/PERFIL.png" alt="Foto de perfil">
+        <summary aria-label="Abrir opções da conta">
+          <img class="<?= $fotoCabecalhoPadrao ? 'foto-perfil-padrao' : '' ?>" src="<?= htmlspecialchars($fotoCabecalho, ENT_QUOTES, 'UTF-8') ?>" alt="Foto de perfil">
         </summary>
-        <div class="opcoes-perfil">
-          <a href="#editar-perfil">Editar perfil</a>
-          <a href="<?= htmlspecialchars($paginaBiblioteca) ?>">Biblioteca</a>
-          <a href="<?= htmlspecialchars($paginaFavoritos ?? '#') ?>">Favoritos</a>
-        </div>
+        <nav class="opcoes-perfil" aria-label="Opções da conta">
+          <?php if ($usuarioLogado): ?>
+            <span class="nome-perfil">Olá, <?= htmlspecialchars($_SESSION['usuario_nome'] ?? 'Usuário', ENT_QUOTES, 'UTF-8') ?></span>
+            <?php if ($usuarioAdmin): ?>
+              <a class="opcao-admin" href="./painel.php">Painel administrativo</a>
+            <?php endif; ?>
+            <a href="./perfil.php#editar-perfil">Editar perfil</a>
+            <a class="opcao-favoritos" href="<?= htmlspecialchars($URL_FAVORITOS ?? './favoritos.php', ENT_QUOTES, 'UTF-8') ?>">Favoritos</a>
+            <a class="opcao-biblioteca" href="<?= htmlspecialchars($URL_BIBLIOTECA ?? './biblioteca.php', ENT_QUOTES, 'UTF-8') ?>">Biblioteca</a>
+            <a href="./Carrinho-nv.php">Carrinho</a>
+            <a href="./data/sair.php">Sair</a>
+          <?php else: ?>
+            <a href="./login.php">Entrar</a>
+            <a class="opcao-favoritos" href="<?= htmlspecialchars($URL_FAVORITOS ?? './favoritos.php', ENT_QUOTES, 'UTF-8') ?>">Favoritos</a>
+            <a class="opcao-biblioteca" href="<?= htmlspecialchars($URL_BIBLIOTECA ?? './biblioteca.php', ENT_QUOTES, 'UTF-8') ?>">Biblioteca</a>
+            <a href="./Carrinho-nv.php">Carrinho</a>
+          <?php endif; ?>
+        </nav>
       </details>
-      <img src="img/logo.png" alt="Logo Abyss">
     </div>
 </header>
 
@@ -87,7 +138,7 @@ document.addEventListener('click', (evento) => {
   var atual      = -1;
   var encontrados = [];
 
-  
+ 
   function normalizar(texto) {
     var saida = "", mapa = [];
     for (var i = 0; i < texto.length; i++) {
@@ -123,43 +174,15 @@ document.addEventListener('click', (evento) => {
     atual = i;
   }
 
-  // Clicou num resultado da pesquisa: abre a tela do jogo
+ 
   function irPara(jogo) {
     fechar();
     window.location.href = jogo.url;
   }
 
-  // "Ver todos os resultados": fica no catálogo, rola até o 1º card e destaca
-  function mostrarNoCatalogo(jogo) {
-    fechar();
-    var card = document.getElementById("jogo-" + jogo.id);
-    if (!card) { window.location.href = "index.php#jogo-" + jogo.id; return; }   // fora da página do catálogo
-    destacarCard(card);
-    history.replaceState(null, "", "#jogo-" + jogo.id);
-  }
-
-  // Rola até o card e o destaca (não abre o modal)
-  function destacarCard(card) {
-    if (card.hidden) {                       // se um filtro de gênero escondeu o card, volta para "Todos"
-      var todos = document.querySelector('#filtro .chip[data-genero=""]');
-      if (todos) todos.click();
-    }
-    document.querySelectorAll(".card--sorteado").forEach(function (c) { c.classList.remove("card--sorteado"); });
-    card.classList.add("card--sorteado");
-    card.scrollIntoView({ behavior: "smooth", block: "center" });
-    setTimeout(function () { card.classList.remove("card--sorteado"); }, 3000);
-  }
-
-  // Chegou na página já com #jogo-N no endereço (ex.: veio de outra página)
-  window.addEventListener("load", function () {
-    var m = location.hash.match(/^#jogo-(\d+)$/);
-    var card = m && document.getElementById("jogo-" + m[1]);
-    if (card) destacarCard(card);
-  });
 
   function verTodos() {
-    fechar();
-    if (encontrados.length) mostrarNoCatalogo(encontrados[0]);
+    if (encontrados.length) irPara(encontrados[0]);
   }
 
   function desenhar() {

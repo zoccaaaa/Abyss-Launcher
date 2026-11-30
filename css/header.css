@@ -4,17 +4,25 @@
 }
 
 header{
-padding-top: 15px ;
-padding-bottom: 15px;
+padding: 15px 150px;
 background-color: #000000;
 display: flex;
 align-items: center;
 justify-content: space-between;
 
   .esquerda{
-    margin-left: 150px;
-    gap: 60px;
+    flex: 0 0 auto;
+    gap: 38px;
     display: flex;
+    align-items: center;
+
+    .logo-abyss{
+      width: 60px;
+      height: 60px;
+      object-fit: contain;
+      flex: 0 0 auto;
+    }
+
     a{
       position: relative;
       font-size: 15px;
@@ -61,20 +69,23 @@ justify-content: space-between;
   .meio{
     position: relative;
     flex: 1;
-    margin: 0 55px;
+    min-width: 120px;
+    margin: 0 42px;
 
     .pesquisa{
       width: 100%;
-      height: 29px;
+      height: 36px;
       padding: 0 42px 0 14px;
-      border: none;
+      box-sizing: border-box;
+      border: 1px solid #55515a;
       border-radius: 12px;
-      background-color: white;
+      background-color: transparent;
+      color: whitesmoke;
       outline: none;
 
-      &::-webkit-search-cancel-button{
-        display: none;
-      }
+      &::-webkit-search-cancel-button{filter: grayscale(1) brightness(2);}
+
+      &:focus{border-color:#9b75bd;}
     }
 
     .botao-pesquisa{
@@ -88,7 +99,7 @@ justify-content: space-between;
       padding: 0;
       border: 0;
       background: transparent;
-      color: #111;
+      color: whitesmoke;
       cursor: pointer;
       transform: translateY(-50%);
 
@@ -102,6 +113,7 @@ justify-content: space-between;
       }
     }
 
+    /* ===== Lista de resultados da busca ===== */
     .resultados{
       position: absolute;
       z-index: 20;
@@ -192,7 +204,6 @@ justify-content: space-between;
   }
 
   .direita{
-    margin-right: 150px;
     display: flex;
     align-items: center;
     gap: 60px;
@@ -201,6 +212,10 @@ justify-content: space-between;
 
       summary{
         display: block;
+        width: 60px;
+        height: 60px;
+        overflow: hidden;
+        border-radius: 50%;
         cursor: pointer;
         list-style: none;
 
@@ -208,10 +223,16 @@ justify-content: space-between;
 
         img{
           display: block;
+          height: 60px;
+          border-radius: 50%;
+          object-fit: cover;
           transition: transform .2s ease;
         }
 
+        img.foto-perfil-padrao{transform:scale(1.34);}
+
         &:hover img{transform:scale(1.06);}
+        &:hover img.foto-perfil-padrao{transform:scale(1.4);}
       }
 
       .opcoes-perfil{
@@ -245,4 +266,63 @@ justify-content: space-between;
         width: 60px;
       }
   }
+}
+
+@media (max-width: 1250px){
+  header .esquerda{gap:24px;}
+  header .meio{margin-right:28px;margin-left:28px;}
+}
+
+@media (max-width: 900px){
+  header{flex-wrap:wrap;row-gap:16px;padding:14px 24px;}
+  header .esquerda{order:1;flex:1;gap:20px;}
+  header .esquerda .logo-abyss{width:48px;height:48px;}
+  header .meio{order:3;flex:1 0 100%;margin:0;}
+  header .direita{order:2;gap:0;}
+}
+
+@media (max-width: 520px){
+  header{padding:12px 16px;}
+  header .esquerda{gap:12px;}
+  header .esquerda .logo-abyss{width:40px;height:40px;}
+  header .esquerda a{font-size:12px;}
+}
+
+header .menu-perfil .nome-perfil{
+  padding:10px 12px 6px;
+  color:#b99ad9;
+  font-size:12px;
+  font-weight:600;
+}
+
+header .menu-perfil .opcao-admin{
+  color:#d6b3f2;
+  font-weight:600;
+}
+
+
+header .menu-perfil .opcoes-perfil .opcao-favoritos,
+header .menu-perfil .opcoes-perfil .opcao-biblioteca{
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+
+header .menu-perfil .opcoes-perfil .opcao-favoritos::before,
+header .menu-perfil .opcoes-perfil .opcao-biblioteca::before{
+  content:"";
+  flex:none;
+  width:16px;
+  height:16px;
+  background:currentColor;
+  -webkit-mask:var(--icone) center/contain no-repeat;
+          mask:var(--icone) center/contain no-repeat;
+}
+
+header .menu-perfil .opcoes-perfil .opcao-favoritos{
+  --icone:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 20.5 4.2 12.8a4.8 4.8 0 0 1 6.8-6.8l1 1 1-1a4.8 4.8 0 0 1 6.8 6.8z'/%3E%3C/svg%3E");
+}
+
+header .menu-perfil .opcoes-perfil .opcao-biblioteca{
+  --icone:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 4v16M10 4v16M15.5 5.2l4 14.6'/%3E%3C/svg%3E");
 }
