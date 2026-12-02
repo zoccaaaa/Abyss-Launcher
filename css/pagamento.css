@@ -101,6 +101,9 @@ body { min-height: 100vh; background: #191818; color: #f5f5f5; font-family: 'Pop
 .status-pagamento.status-recusado{border-color:#734747;background:#321f1f}
 .status-pagamento.status-recusado strong{color:#f0aaaa}
 .status-pagamento.status-recusado p{color:#dfc0c0}
+.acompanhamento-entrega{margin:16px 0;padding:15px 17px;border:1px solid #49424f;border-radius:10px;background:#1b191d}
+.acompanhamento-entrega strong{color:#d7b8f4;font-size:12px}
+.acompanhamento-entrega p{margin-top:5px;color:#c2bec5;font-size:11px;line-height:1.7}
 .itens-pedido-pagamento{margin-top:22px;padding:17px;border:1px solid #39353e;border-radius:10px;background:#1b191d}
 .itens-pedido-pagamento h2{margin-bottom:10px;font-size:13px}
 .linha-item-pagamento{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px solid #38343c}

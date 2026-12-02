@@ -10,8 +10,7 @@ if ($pedidoId === false || $pedidoId < 1) {
 
 $pdo = abyssPdo();
 $buscarPedido = $pdo->prepare(
-    'SELECT p.id_pedido, p.data_pedido, p.valor_total, p.valor_pix, p.pix_payload,
-            p.status_pagamento, p.motivo_recusa
+    'SELECT p.id_pedido, p.data_pedido, p.valor_total, p.status_pagamento, p.motivo_recusa
      FROM pedidos p
      WHERE p.id_pedido=:pedido AND p.id_usuario=:usuario
      LIMIT 1'
@@ -35,6 +34,13 @@ $buscarItens = $pdo->prepare(
 );
 $buscarItens->execute(['pedido' => $pedidoId]);
 $itensPedido = $buscarItens->fetchAll();
+$temMidiaFisica = false;
+foreach ($itensPedido as $itemPedido) {
+    if ($itemPedido['tipo'] === 'fisico') {
+        $temMidiaFisica = true;
+        break;
+    }
+}
 $e = static fn ($valor): string => htmlspecialchars((string) $valor, ENT_QUOTES, 'UTF-8');
 $moeda = static fn ($valor): string => 'R$ ' . number_format((float) $valor, 2, ',', '.');
 $statusPedido = [
@@ -68,19 +74,32 @@ $status = (string) $pedido['status_pagamento'];
 
         <section class="painel-pedido" aria-labelledby="titulo-pedido">
             <p class="etapa">PEDIDO #<?= (int) $pedido['id_pedido'] ?></p>
-            <h1 id="titulo-pedido">Acompanhe seu pagamento</h1>
+            <h1 id="titulo-pedido"><?= $temMidiaFisica ? 'Acompanhe seu pedido' : 'Acompanhe seu pagamento' ?></h1>
             <p class="instrucao">Criado em <?= $e(date('d/m/Y H:i', strtotime((string) $pedido['data_pedido']))) ?></p>
 
             <div class="status-pagamento status-<?= $e($status) ?>" role="status">
                 <strong><?= $e($statusPedido[$status] ?? 'Status desconhecido') ?></strong>
                 <?php if ($status === 'aguardando_pagamento'): ?>
-                    <p>Seu pedido está aguardando a validação do administrador. A leitura do QR demonstrativo não confirma pagamento nem libera keys.</p>
+                    <p>Seu pedido está aguardando a validação manual do administrador.<?php if (!$temMidiaFisica): ?> A leitura do QR demonstrativo não confirma pagamento nem libera keys.<?php endif; ?></p>
                 <?php elseif ($status === 'pago'): ?>
-                    <p>O administrador aprovou o pedido. Os jogos digitais e suas keys já estão disponíveis na sua biblioteca.</p>
+                    <p><?= $temMidiaFisica ? 'O administrador aprovou o pedido. A mídia física seguirá para a etapa de envio.' : 'O administrador aprovou o pedido. Os jogos digitais e suas keys já estão disponíveis na sua biblioteca.' ?></p>
                 <?php else: ?>
-                    <p>Este pedido foi recusado e nenhuma key foi liberada. Consulte o motivo ou fale com o suporte.</p>
+                    <p><?= $temMidiaFisica ? 'Este pedido foi recusado. Consulte o motivo ou fale com o suporte.' : 'Este pedido foi recusado e nenhuma key foi liberada. Consulte o motivo ou fale com o suporte.' ?></p>
                 <?php endif; ?>
             </div>
+
+            <?php if ($temMidiaFisica): ?>
+                <section class="acompanhamento-entrega" aria-label="Acompanhamento do pedido físico">
+                    <strong>Pedido de mídia física recebido</strong>
+                    <p><?php if ($status === 'aguardando_pagamento'): ?>
+                        Aguardando aprovação manual. O envio começa após a validação do administrador.
+                    <?php elseif ($status === 'pago'): ?>
+                        Aprovação concluída. Seu pedido seguirá para envio.
+                    <?php else: ?>
+                        O pedido não seguirá para envio enquanto estiver recusado.
+                    <?php endif; ?></p>
+                </section>
+            <?php endif; ?>
 
             <section class="itens-pedido-pagamento" aria-labelledby="titulo-itens-pedido">
                 <h2 id="titulo-itens-pedido">Itens do pedido</h2>
@@ -97,26 +116,18 @@ $status = (string) $pedido['status_pagamento'];
 
             <div class="resumo-pagamento">
                 <span>Valor do pedido <strong><?= $e($moeda($pedido['valor_total'])) ?></strong></span>
-                <span>PIX acadêmico demonstrativo <strong><?= $e($moeda($pedido['valor_pix'])) ?></strong></span>
             </div>
 
             <?php if ($status === 'aguardando_pagamento'): ?>
                 <section class="pix-demonstrativo" aria-labelledby="titulo-pix">
-                    <span class="selo-demo">NÃO TRANSFERÍVEL · DEMONSTRAÇÃO</span>
-                    <h2 id="titulo-pix">Referência PIX demonstrativa</h2>
+                    <span class="selo-demo">PAGAMENTO VIA PIX</span>
+                    <h2 id="titulo-pix">Leia o QR Code para pagar</h2>
                     <img
                         class="pix-qr"
-                        src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&amp;data=<?= rawurlencode((string) ($pedido['pix_payload'] ?? '')) ?>"
-                        alt="QR Code demonstrativo do pedido <?= (int) $pedido['id_pedido'] ?>"
-                        referrerpolicy="no-referrer"
+                        src="./imagens/qr-code.jpg"
+                        alt="QR Code Pix para o pedido <?= (int) $pedido['id_pedido'] ?>"
                     >
-                    <p>Este projeto não tem uma chave recebedora configurada. O código abaixo é apenas uma referência interna e não comprova nem inicia uma transferência.</p>
-                    <label for="pix-copia-cola">Código demonstrativo copia e cola</label>
-                    <div class="campo-pix">
-                        <textarea id="pix-copia-cola" readonly rows="2"><?= $e($pedido['pix_payload'] ?? '') ?></textarea>
-                        <button type="button" id="copiar-pix">Copiar</button>
-                    </div>
-                    <p class="aviso-pix">Não envie dinheiro com este código. A aprovação é feita manualmente pelo administrador para fins acadêmicos.</p>
+                    <p>Após o pagamento, aguarde a aprovação manual do administrador. A leitura do QR Code não aprova o pedido automaticamente.</p>
                 </section>
             <?php elseif ($status === 'recusado' && $pedido['motivo_recusa']): ?>
                 <p class="motivo-recusa-pagamento"><strong>Motivo da recusa:</strong> <?= $e($pedido['motivo_recusa']) ?></p>
@@ -130,26 +141,7 @@ $status = (string) $pedido['status_pagamento'];
             </div>
         </section>
 
-        <p class="rodape-pagamento">Abyss Launcher <span>·</span> Pagamentos demonstrativos, validados manualmente.</p>
+        <p class="rodape-pagamento">Abyss Launcher <span>·</span> Pedidos validados manualmente.</p>
     </main>
-    <script>
-        const copiarPix = document.getElementById('copiar-pix');
-        if (copiarPix) {
-            copiarPix.addEventListener('click', async () => {
-                const campo = document.getElementById('pix-copia-cola');
-                try {
-                    await navigator.clipboard.writeText(campo.value);
-                } catch (erro) {
-                    campo.focus();
-                    campo.select();
-                    if (!document.execCommand('copy')) {
-                        window.alert('Não foi possível copiar. Selecione e copie o código manualmente.');
-                        return;
-                    }
-                }
-                copiarPix.textContent = 'Copiado';
-            });
-        }
-    </script>
 </body>
 </html>

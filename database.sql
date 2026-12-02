@@ -168,6 +168,18 @@ CREATE TABLE IF NOT EXISTS notificacoes (
     CONSTRAINT fk_notificacoes_pedido FOREIGN KEY (id_pedido) REFERENCES pedidos (id_pedido)
 );
 
+CREATE TABLE IF NOT EXISTS cupons (
+    id_cupom INT NOT NULL AUTO_INCREMENT,
+    codigo VARCHAR(32) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+    desconto_percentual DECIMAL(5,2) NOT NULL,
+    ativo TINYINT(1) NOT NULL DEFAULT 1,
+    criado_por INT NULL,
+    criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_cupom),
+    UNIQUE KEY uq_cupons_codigo (codigo),
+    KEY idx_cupons_ativo (ativo)
+);
+
 CREATE TABLE IF NOT EXISTS pedido_status_historico (
     id_historico BIGINT NOT NULL AUTO_INCREMENT,
     id_pedido INT NOT NULL,

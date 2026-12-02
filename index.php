@@ -3,7 +3,7 @@ session_start();
 require __DIR__ . '/data/jogos.php';
 require_once __DIR__ . '/data/conexao.php';
 require_once __DIR__ . '/data/inventario.php';
-$jogos = inventarioMesclarCatalogo($jogos, $conn);
+$jogos = inventarioMesclarCatalogo($jogos, $conn, true);
 $jogosDestaque = array_values(array_filter(
     $jogos,
     static fn (array $jogo): bool => strcasecmp(trim((string) ($jogo['categoria'] ?? '')), 'destaque') === 0
@@ -57,8 +57,16 @@ $jogosDestaque = array_values(array_filter(
 
         <div class="jogos">
             <?php foreach ($jogosDestaque as $jogoDestaque): ?>
+                <?php
+                $imagemDestaque = trim((string) $jogoDestaque['img']);
+                $imagemDestaqueSrc = $imagemDestaque === ''
+                    ? './imagens/logo.png'
+                    : (filter_var($imagemDestaque, FILTER_VALIDATE_URL) !== false
+                        ? $imagemDestaque
+                        : './' . ltrim($imagemDestaque, './'));
+                ?>
                 <div class="iten">
-                    <img src="./<?= htmlspecialchars((string) $jogoDestaque['img'], ENT_QUOTES, 'UTF-8') ?>"
+                    <img src="<?= htmlspecialchars($imagemDestaqueSrc, ENT_QUOTES, 'UTF-8') ?>"
                         alt="<?= htmlspecialchars((string) $jogoDestaque['nome'], ENT_QUOTES, 'UTF-8') ?>">
                     <div class="informacoes">
                         <h2><?= htmlspecialchars((string) $jogoDestaque['nome'], ENT_QUOTES, 'UTF-8') ?></h2>

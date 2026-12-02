@@ -193,7 +193,7 @@ function inventarioBuscar(mysqli $conn, string $slug): ?array
     return $linha ?: null;
 }
 
-function inventarioMesclarCatalogo(array $catalogo, mysqli $conn): array
+function inventarioMesclarCatalogo(array $catalogo, mysqli $conn, bool $somenteDestaques = false): array
 {
     inventarioSemear($conn);
     $linhas = inventarioLinhas($conn);
@@ -223,7 +223,12 @@ function inventarioMesclarCatalogo(array $catalogo, mysqli $conn): array
     foreach ($linhas as $slug => $linha) {
         $customizado = (int) $linha['customizado'] === 1;
         $destacado = (int) $linha['destaque'] === 1;
-        if ((!$customizado && !$destacado) || (int) $linha['ativo'] !== 1 || isset($idsIncluidos[$slug])) {
+        if (
+            (!$customizado && !$destacado)
+            || ($customizado && $somenteDestaques && !$destacado)
+            || (int) $linha['ativo'] !== 1
+            || isset($idsIncluidos[$slug])
+        ) {
             continue;
         }
 
@@ -237,7 +242,7 @@ function inventarioMesclarCatalogo(array $catalogo, mysqli $conn): array
             'nome' => $linha['nome'],
             'generos' => $linha['genero'],
             'preco' => 'R$ ' . number_format($preco, 2, ',', '.'),
-            'img' => $linha['imagem'],
+            'img' => trim((string) $linha['imagem']) !== '' ? $linha['imagem'] : 'imagens/logo.png',
             'dev' => $linha['marca'] ?: 'Abyss',
             'ano' => '—',
             'plataformas' => $linha['plataformas'],
@@ -253,20 +258,25 @@ function inventarioDadosCompra(array $jogo, array $linha): array
 {
     $jogo['titulo'] = $linha['nome'];
     $jogo['publicadora'] = $linha['marca'] ?: ($jogo['publicadora'] ?? '');
-    $jogo['imagem'] = $linha['imagem'] !== '' ? $linha['imagem'] : ($jogo['imagem'] ?? '');
+    $imagemInventario = trim((string) $linha['imagem']);
+    $jogo['imagem'] = $imagemInventario !== ''
+        ? $imagemInventario
+        : ($jogo['imagem'] ?? './imagens/logo.png');
     $jogo['genero'] = $linha['genero'];
     $jogo['plataformas'] = array_values(array_filter(array_map('trim', explode(',', $linha['plataformas']))));
     $jogo['estoque_digital'] = (int) $linha['estoque_online'];
 
     $precoFisico = $linha['preco_fisico'] === null ? null : (float) $linha['preco_fisico'];
     if (empty($jogo['condicoes'])) {
-        $jogo['condicoes'] = [
-            'lacrado' => [
-                'label' => 'Lacrado',
-                'preco' => $precoFisico ?? 0,
-                'estoque' => (int) $linha['estoque_fisico'],
-            ],
-        ];
+        if ($precoFisico !== null && $precoFisico > 0) {
+            $jogo['condicoes'] = [
+                'lacrado' => [
+                    'label' => 'Lacrado',
+                    'preco' => $precoFisico,
+                    'estoque' => (int) $linha['estoque_fisico'],
+                ],
+            ];
+        }
     } else {
         foreach ($jogo['condicoes'] as &$condicao) {
             $condicao['estoque'] = (int) $linha['estoque_fisico'];

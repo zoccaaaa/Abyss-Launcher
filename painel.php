@@ -2,6 +2,7 @@
 require './data/auth.php';
 require_once __DIR__ . '/data/inventario.php';
 require_once __DIR__ . '/data/pdo.php';
+require_once __DIR__ . '/data/cupons.php';
 require_once __DIR__ . '/data/pagamentos.php';
 inventarioSemear($conn);
 
@@ -19,7 +20,7 @@ unset($_SESSION['feedback_pagamentos']);
 
 if (
     $_SERVER['REQUEST_METHOD'] === 'POST'
-    && in_array($_POST['acao'] ?? '', ['revisar_pagamento', 'cadastrar_keys', 'notificar_clientes'], true)
+    && in_array($_POST['acao'] ?? '', ['revisar_pagamento', 'cadastrar_keys', 'criar_cupom', 'alternar_cupom'], true)
 ) {
     $csrfRecebido = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
     if (!hash_equals($_SESSION['csrf_painel'], $csrfRecebido)) {
@@ -27,6 +28,7 @@ if (
     } else {
         try {
             $pdoPagamentos = abyssPdo();
+            cuponsPreparar($pdoPagamentos);
             if (($_POST['acao'] ?? '') === 'revisar_pagamento') {
                 $pedidoId = filter_var($_POST['id_pedido'] ?? null, FILTER_VALIDATE_INT);
                 $decisao = is_string($_POST['decisao'] ?? null) ? $_POST['decisao'] : '';
@@ -54,29 +56,63 @@ if (
                     $linhasKeys
                 );
                 $_SESSION['feedback_pagamentos'] = $quantidadeKeys . ' key(s) cadastrada(s) para o estoque digital.';
-            } else {
-                $tituloNotificacao = is_string($_POST['titulo_notificacao'] ?? null)
-                    ? trim($_POST['titulo_notificacao'])
+            } elseif (($_POST['acao'] ?? '') === 'criar_cupom') {
+                $codigoCupom = is_string($_POST['codigo_cupom'] ?? null)
+                    ? strtolower(trim($_POST['codigo_cupom']))
                     : '';
-                $descricaoNotificacao = is_string($_POST['descricao_notificacao'] ?? null)
-                    ? trim($_POST['descricao_notificacao'])
+                $percentualBruto = is_string($_POST['desconto_percentual'] ?? null)
+                    ? trim($_POST['desconto_percentual'])
                     : '';
-                if ($tituloNotificacao === '' || $descricaoNotificacao === ''
-                    || painelTamanhoTexto($tituloNotificacao) > 150
-                    || painelTamanhoTexto($descricaoNotificacao) > 500
-                ) {
-                    throw new InvalidArgumentException('Informe título e descrição com até 150 e 500 caracteres.');
+                $percentualCupom = filter_var($percentualBruto, FILTER_VALIDATE_FLOAT);
+                if (!preg_match('/^[a-z0-9][a-z0-9_-]{2,31}$/', $codigoCupom)) {
+                    throw new InvalidArgumentException('Use 3 a 32 caracteres: letras, números, hífen ou sublinhado.');
                 }
-                $notificarClientes = $pdoPagamentos->prepare(
-                    "INSERT INTO notificacoes (id_usuario, tipo, titulo, descricao)
-                     SELECT id_usuario, 'promocao', :titulo, :descricao
-                     FROM usuarios WHERE tipo='usuario' AND ativo=1"
+                if (
+                    $percentualCupom === false
+                    || !is_finite((float) $percentualCupom)
+                    || $percentualCupom < 0.01
+                    || $percentualCupom > 100
+                ) {
+                    throw new InvalidArgumentException('Informe um desconto entre 0,01% e 100%.');
+                }
+
+                try {
+                    $criarCupom = $pdoPagamentos->prepare(
+                        'INSERT INTO cupons (codigo, desconto_percentual, criado_por)
+                         VALUES (:codigo, :percentual, :admin)'
+                    );
+                    $criarCupom->execute([
+                        'codigo' => $codigoCupom,
+                        'percentual' => number_format((float) $percentualCupom, 2, '.', ''),
+                        'admin' => (int) $_SESSION['usuario_id'],
+                    ]);
+                } catch (PDOException $erro) {
+                    if (($erro->errorInfo[0] ?? null) === '23000') {
+                        throw new InvalidArgumentException('Já existe um cupom com esse código.');
+                    }
+                    throw $erro;
+                }
+                $_SESSION['feedback_pagamentos'] = 'Cupom ' . $codigoCupom . ' criado.';
+            } else {
+                $idCupom = filter_var($_POST['id_cupom'] ?? null, FILTER_VALIDATE_INT);
+                if ($idCupom === false || $idCupom < 1) {
+                    throw new InvalidArgumentException('Cupom inválido.');
+                }
+                $buscarCupom = $pdoPagamentos->prepare(
+                    'SELECT codigo, ativo FROM cupons WHERE id_cupom=:id LIMIT 1'
                 );
-                $notificarClientes->execute([
-                    'titulo' => $tituloNotificacao,
-                    'descricao' => $descricaoNotificacao,
-                ]);
-                $_SESSION['feedback_pagamentos'] = 'Notificação enviada para ' . $notificarClientes->rowCount() . ' cliente(s).';
+                $buscarCupom->execute(['id' => $idCupom]);
+                $cupomAtual = $buscarCupom->fetch();
+                if (!$cupomAtual) {
+                    throw new InvalidArgumentException('O cupom informado não foi encontrado.');
+                }
+                $novoEstadoCupom = (int) $cupomAtual['ativo'] === 1 ? 0 : 1;
+                $atualizarCupom = $pdoPagamentos->prepare(
+                    'UPDATE cupons SET ativo=:ativo WHERE id_cupom=:id'
+                );
+                $atualizarCupom->execute(['ativo' => $novoEstadoCupom, 'id' => $idCupom]);
+                $_SESSION['feedback_pagamentos'] = 'Cupom ' . $cupomAtual['codigo']
+                    . ($novoEstadoCupom === 1 ? ' ativado.' : ' desativado.');
             }
         } catch (InvalidArgumentException | RuntimeException $erro) {
             $_SESSION['feedback_pagamentos'] = $erro->getMessage();
@@ -88,7 +124,7 @@ if (
 
     $destinoPainel = isset($_POST['id_pedido'])
         ? '#pedido-' . (int) $_POST['id_pedido']
-        : (($_POST['acao'] ?? '') === 'notificar_clientes' ? '#notificar-clientes' : '#keys');
+        : (in_array($_POST['acao'] ?? '', ['criar_cupom', 'alternar_cupom'], true) ? '#cupons' : '#keys');
     header('Location: ./painel.php?secao=vendas' . $destinoPainel);
     exit;
 }
@@ -103,6 +139,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['acao'] ?? '', ['cr
     } else {
         $acaoProduto = (string) $_POST['acao'];
 
+        try {
         if ($acaoProduto === 'criar_jogo') {
             $nome = is_string($_POST['nome'] ?? null) ? trim($_POST['nome']) : '';
             $marca = is_string($_POST['marca'] ?? null) ? trim($_POST['marca']) : '';
@@ -112,13 +149,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['acao'] ?? '', ['cr
             $plataformas = is_string($_POST['plataformas'] ?? null) ? trim($_POST['plataformas']) : '';
             $precoBruto = is_string($_POST['preco'] ?? null) ? trim($_POST['preco']) : '';
             $preco = filter_var($precoBruto, FILTER_VALIDATE_FLOAT);
+            $tipoMidia = is_string($_POST['tipo_midia'] ?? null) ? $_POST['tipo_midia'] : '';
+            $estoqueInicial = filter_var($_POST['estoque_inicial'] ?? null, FILTER_VALIDATE_INT);
             $destaque = ($_POST['destaque'] ?? null) === '1' ? 1 : 0;
             $imagemValida = $imagem === ''
                 || filter_var($imagem, FILTER_VALIDATE_URL) !== false
                 || (preg_match('~^(?:\\./)?(?:img|imagens|uploads)/[A-Za-z0-9._%/ -]+$~', $imagem) === 1 && strpos($imagem, '..') === false);
 
-            if ($nome === '' || $marca === '' || $genero === '' || $preco === false || $preco <= 0) {
-                $_SESSION['feedback_produtos'] = 'Informe nome, marca, categoria e um preço maior que zero.';
+            if (
+                $nome === '' || $marca === '' || $genero === ''
+                || $preco === false || !is_finite((float) $preco) || $preco <= 0 || $preco > 99999999.99
+                || !in_array($tipoMidia, ['digital', 'fisico'], true)
+                || $estoqueInicial === false || $estoqueInicial < 0 || $estoqueInicial > 100000
+            ) {
+                $_SESSION['feedback_produtos'] = 'Informe os dados do produto, selecione a mídia e use preço e estoque válidos.';
             } elseif (painelTamanhoTexto($nome) > 100 || painelTamanhoTexto($marca) > 100 || painelTamanhoTexto($genero) > 255 || painelTamanhoTexto($descricao) > 5000 || painelTamanhoTexto($plataformas) > 255 || strlen($imagem) > 255 || !$imagemValida) {
                 $_SESSION['feedback_produtos'] = 'Um dos campos excede o limite ou a imagem informada não é válida.';
             } else {
@@ -141,25 +185,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['acao'] ?? '', ['cr
                 $categoriaQuery->execute();
                 $categoriaLinha = $categoriaQuery->get_result()->fetch_assoc();
 
-                if ($slug === '' || !$categoriaLinha) {
+                if ($slug === '') {
                     $_SESSION['feedback_produtos'] = 'Não foi possível preparar o cadastro do jogo.';
                 } else {
-                    $idCategoriaJogo = (int) $categoriaLinha['id_categoria'];
-                    $estoqueInicial = 50;
-                    $precoFisico = (float) $preco;
-                    $precoOnline = (float) $preco;
+                    if (!$categoriaLinha) {
+                        $inserirCategoria = $conn->prepare('INSERT INTO categorias (nome) VALUES (?)');
+                        $inserirCategoria->bind_param('s', $nomeCategoriaJogo);
+                        $inserirCategoria->execute();
+                        $idCategoriaJogo = (int) $conn->insert_id;
+                    } else {
+                        $idCategoriaJogo = (int) $categoriaLinha['id_categoria'];
+                    }
+                    $estoqueOnline = $tipoMidia === 'digital' ? $estoqueInicial : 0;
+                    $estoqueFisico = $tipoMidia === 'fisico' ? $estoqueInicial : 0;
+                    $precoOnline = $tipoMidia === 'digital' ? (float) $preco : 0.0;
+                    $precoFisico = $tipoMidia === 'fisico' ? (float) $preco : 0.0;
+                    $precoBase = (float) $preco;
                     $inserirJogo = $conn->prepare(
                         'INSERT INTO jogos
                         (id_categoria, nome, estoque, preco, imagem, slug, marca, genero, descricao, plataformas,
                          ativo, destaque, estoque_online, estoque_fisico, preco_online, preco_fisico, customizado)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 25, 25, ?, ?, 1)'
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, NULLIF(?, 0), NULLIF(?, 0), 1)'
                     );
                     $inserirJogo->bind_param(
-                        'isidssssssidd',
+                        'isidssssssiiidd',
                         $idCategoriaJogo,
                         $nome,
                         $estoqueInicial,
-                        $precoFisico,
+                        $precoBase,
                         $imagem,
                         $slug,
                         $marca,
@@ -167,11 +220,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['acao'] ?? '', ['cr
                         $descricao,
                         $plataformas,
                         $destaque,
+                        $estoqueOnline,
+                        $estoqueFisico,
                         $precoOnline,
                         $precoFisico
                     );
                     $inserirJogo->execute();
-                    $_SESSION['feedback_produtos'] = 'Jogo cadastrado com 25 keys online e 25 unidades físicas.';
+                    $_SESSION['feedback_produtos'] = 'Produto de mídia '
+                        . ($tipoMidia === 'digital' ? 'digital' : 'física')
+                        . ' cadastrado com estoque inicial de ' . $estoqueInicial . ' unidade(s).';
                 }
             }
         } else {
@@ -192,22 +249,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['acao'] ?? '', ['cr
                     $_SESSION['feedback_produtos'] = 'Estoque atualizado.';
                 }
             } elseif ($acaoProduto === 'atualizar_preco') {
-                $precoOnline = filter_var($_POST['preco_online'] ?? null, FILTER_VALIDATE_FLOAT);
-                $precoFisico = filter_var($_POST['preco_fisico'] ?? null, FILTER_VALIDATE_FLOAT);
+                $precoOnlineBruto = is_string($_POST['preco_online'] ?? null) ? trim($_POST['preco_online']) : '';
+                $precoFisicoBruto = is_string($_POST['preco_fisico'] ?? null) ? trim($_POST['preco_fisico']) : '';
+                $precoOnline = $precoOnlineBruto === '' ? null : filter_var($precoOnlineBruto, FILTER_VALIDATE_FLOAT);
+                $precoFisico = $precoFisicoBruto === '' ? null : filter_var($precoFisicoBruto, FILTER_VALIDATE_FLOAT);
                 $precoMaximo = 99999999.99;
+                $precosInvalidos = false;
+                foreach ([$precoOnline, $precoFisico] as $precoCanal) {
+                    if ($precoCanal !== null && (
+                        !is_numeric($precoCanal)
+                        || !is_finite((float) $precoCanal)
+                        || $precoCanal < 0.01
+                        || $precoCanal > $precoMaximo
+                    )) {
+                        $precosInvalidos = true;
+                    }
+                }
+                $precosConfigurados = array_values(array_filter(
+                    [$precoOnline, $precoFisico],
+                    static fn ($precoCanal): bool => $precoCanal !== null && is_numeric($precoCanal)
+                ));
+                $exigeAmbosPrecos = (int) $jogoAtual['customizado'] !== 1;
                 if (
-                    $precoOnline === false || $precoFisico === false
-                    || !is_finite($precoOnline) || !is_finite($precoFisico)
-                    || $precoOnline <= 0 || $precoFisico <= 0
-                    || $precoOnline > $precoMaximo || $precoFisico > $precoMaximo
+                    $precosInvalidos || !$precosConfigurados
+                    || ($exigeAmbosPrecos && count($precosConfigurados) !== 2)
                 ) {
-                    $_SESSION['feedback_produtos'] = 'Informe preços entre R$ 0,01 e R$ 99.999.999,99.';
+                    $_SESSION['feedback_produtos'] = $exigeAmbosPrecos
+                        ? 'Informe preços válidos para os dois formatos deste produto.'
+                        : 'Informe ao menos um preço entre R$ 0,01 e R$ 99.999.999,99.';
                 } else {
-                    $precoBase = min($precoOnline, $precoFisico);
+                    $precoOnlinePersistido = $precoOnline === null ? 0.0 : (float) $precoOnline;
+                    $precoFisicoPersistido = $precoFisico === null ? 0.0 : (float) $precoFisico;
+                    $precoBase = min(array_map('floatval', $precosConfigurados));
                     $atualizarPreco = $conn->prepare(
-                        'UPDATE jogos SET preco_online=?, preco_fisico=?, preco=? WHERE slug=?'
+                        'UPDATE jogos SET preco_online=NULLIF(?, 0), preco_fisico=NULLIF(?, 0), preco=? WHERE slug=?'
                     );
-                    $atualizarPreco->bind_param('ddds', $precoOnline, $precoFisico, $precoBase, $slug);
+                    $atualizarPreco->bind_param('ddds', $precoOnlinePersistido, $precoFisicoPersistido, $precoBase, $slug);
                     $atualizarPreco->execute();
                     $_SESSION['feedback_produtos'] = 'Preços atualizados.';
                 }
@@ -221,6 +298,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['acao'] ?? '', ['cr
                     ? ($valorAlternado ? 'Jogo ativado.' : 'Jogo desativado.')
                     : ($valorAlternado ? 'Jogo marcado como destaque.' : 'Destaque removido.');
             }
+        }
+        } catch (Throwable $erro) {
+            error_log('Falha ao salvar produto ou estoque no painel: ' . $erro->getMessage());
+            $_SESSION['feedback_produtos'] = 'Não foi possível salvar as alterações do produto. Tente novamente.';
         }
     }
 
@@ -307,13 +388,17 @@ $consultaAtivos = $conn->query('SELECT COUNT(*) AS total FROM usuarios WHERE ati
 $totalUsuariosAtivos = (int) $consultaAtivos->fetch_assoc()['total'];
 
 $pdoPagamentos = abyssPdo();
+cuponsPreparar($pdoPagamentos);
+$cuponsPainel = cuponsListar($pdoPagamentos);
 $consultaPedidosPainel = $pdoPagamentos->query(
-    "SELECT p.id_pedido, p.id_usuario, p.data_pedido, p.valor_total, p.valor_pix,
+    "SELECT p.id_pedido, p.id_usuario, p.data_pedido, p.valor_total,
             p.status_pagamento, p.validado_em, p.motivo_recusa, u.nome AS cliente, u.email,
             (SELECT GROUP_CONCAT(CONCAT(j.nome, ' ×', i.quantidade) ORDER BY i.id_itens_pedido SEPARATOR ', ')
              FROM itens_pedido i
              INNER JOIN jogos j ON j.id_jogo=i.id_jogo
-             WHERE i.id_pedido=p.id_pedido) AS jogos
+             WHERE i.id_pedido=p.id_pedido) AS jogos,
+            EXISTS(SELECT 1 FROM itens_pedido fisico
+                   WHERE fisico.id_pedido=p.id_pedido AND fisico.tipo='fisico') AS possui_fisico
      FROM pedidos p
      INNER JOIN usuarios u ON u.id_usuario=p.id_usuario
      ORDER BY (p.status_pagamento='aguardando_pagamento') DESC, p.data_pedido DESC, p.id_pedido DESC"
@@ -348,6 +433,53 @@ $keysDisponiveis = [];
 foreach ($consultaKeysDisponiveis->fetchAll() as $linhaKeys) {
     $keysDisponiveis[$linhaKeys['slug']] = (int) $linhaKeys['disponiveis'];
 }
+
+$produtosAtivos = 0;
+$produtosAcabando = 0;
+foreach ($jogosPainel as $linhaProduto) {
+    if ((int) $linhaProduto['ativo'] !== 1) {
+        continue;
+    }
+
+    $produtosAtivos++;
+    $customizado = (int) $linhaProduto['customizado'] === 1;
+    $estoqueOnlineBaixo = (!$customizado || $linhaProduto['preco_online'] !== null)
+        && (int) $linhaProduto['estoque_online'] <= 5;
+    $estoqueFisicoBaixo = (!$customizado || $linhaProduto['preco_fisico'] !== null)
+        && (int) $linhaProduto['estoque_fisico'] <= 5;
+    if ($estoqueOnlineBaixo || $estoqueFisicoBaixo) {
+        $produtosAcabando++;
+    }
+}
+
+$pedidosConcluidos = count($pedidosAprovados);
+$pedidosRecentes = $pedidosPainel;
+usort($pedidosRecentes, static function (array $a, array $b): int {
+    $comparacaoData = strcmp((string) $b['data_pedido'], (string) $a['data_pedido']);
+    return $comparacaoData !== 0
+        ? $comparacaoData
+        : ((int) $b['id_pedido'] <=> (int) $a['id_pedido']);
+});
+$pedidosRecentes = array_slice($pedidosRecentes, 0, 5);
+
+$receitaDiaria = [];
+$hoje = new DateTimeImmutable('today');
+for ($diasAtras = 6; $diasAtras >= 0; $diasAtras--) {
+    $dia = $hoje->modify('-' . $diasAtras . ' days')->format('Y-m-d');
+    $receitaDiaria[$dia] = 0.0;
+}
+foreach ($pedidosAprovados as $pedidoAprovado) {
+    $dataReceita = $pedidoAprovado['validado_em'] ?: $pedidoAprovado['data_pedido'];
+    $timestampPedido = strtotime((string) $dataReceita);
+    if ($timestampPedido === false) {
+        continue;
+    }
+    $diaPedido = date('Y-m-d', $timestampPedido);
+    if (isset($receitaDiaria[$diaPedido])) {
+        $receitaDiaria[$diaPedido] += (float) $pedidoAprovado['valor_total'];
+    }
+}
+$maiorReceitaDiaria = $receitaDiaria ? max($receitaDiaria) : 0.0;
 
 $selecao = is_string($_GET['secao'] ?? null) ? $_GET['secao'] : 'painel';
 
@@ -428,16 +560,28 @@ if (!in_array($selecao, $secoes, true)) {
             </div>
 
             <div class="resumos">
-                <div class="resumo"><h2>Receita</h2><p>R$ 0,00</p></div>
-                <div class="resumo"><h2>Pedidos concluídos</h2><p>0</p></div>
-                <div class="resumo"><h2>Produtos ativos</h2><p>0</p></div>
-                <div class="resumo"><h2>Produtos acabando</h2><p>0</p></div>
+                <div class="resumo"><h2>Receita</h2><p>R$ <?= number_format($receitaAprovada, 2, ',', '.') ?></p></div>
+                <div class="resumo"><h2>Pedidos concluídos</h2><p><?= $pedidosConcluidos ?></p></div>
+                <div class="resumo"><h2>Produtos ativos</h2><p><?= $produtosAtivos ?></p></div>
+                <div class="resumo"><h2>Produtos acabando</h2><p><?= $produtosAcabando ?></p></div>
                 <div class="resumo"><h2>Usuários ativos</h2><p><?= $totalUsuariosAtivos ?></p></div>
             </div>
 
             <section class="grafico" aria-label="Receita diária nos últimos sete dias">
                 <h2>Receita diária - Últimos 7 dias</h2>
-                <div class="barras"><p class="estado-vazio">Nenhuma venda registrada.</p></div>
+                <div class="barras">
+                    <?php if ($maiorReceitaDiaria <= 0): ?>
+                        <p class="estado-vazio">Nenhuma venda registrada nos últimos sete dias.</p>
+                    <?php else: ?>
+                        <?php foreach ($receitaDiaria as $diaReceita => $valorDia): ?>
+                            <?php $alturaBarra = $valorDia > 0 ? max(4, (int) round($valorDia / $maiorReceitaDiaria * 100)) : 0; ?>
+                            <div class="barra">
+                                <span style="height: <?= $alturaBarra ?>%" title="<?= date('d/m', strtotime($diaReceita)) ?>: R$ <?= number_format($valorDia, 2, ',', '.') ?>" aria-label="<?= date('d/m', strtotime($diaReceita)) ?>: R$ <?= number_format($valorDia, 2, ',', '.') ?>"></span>
+                                <p><?= date('d/m', strtotime($diaReceita)) ?></p>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
             </section>
 
             <section class="pedidos">
@@ -451,7 +595,32 @@ if (!in_array($selecao, $secoes, true)) {
                             <th class="coluna-tabela">Total</th>
                         </tr>
                     </thead>
-                    <tbody><tr><td class="celula-tabela" colspan="4">Nenhum pedido registrado.</td></tr></tbody>
+                    <tbody>
+                        <?php if (!$pedidosRecentes): ?>
+                            <tr><td class="celula-tabela" colspan="4">Nenhum pedido registrado.</td></tr>
+                        <?php else: ?>
+                            <?php foreach ($pedidosRecentes as $pedidoRecente): ?>
+                                <?php
+                                $statusRecente = (string) $pedidoRecente['status_pagamento'];
+                                $statusRecenteLabel = [
+                                    'aguardando_pagamento' => 'Aguardando aprovação',
+                                    'pago' => 'Concluído',
+                                    'recusado' => 'Recusado',
+                                ][$statusRecente] ?? 'Status desconhecido';
+                                $timestampRecente = strtotime((string) $pedidoRecente['data_pedido']);
+                                ?>
+                                <tr>
+                                    <td class="celula-tabela">
+                                        #<?= (int) $pedidoRecente['id_pedido'] ?>
+                                        <small><?= htmlspecialchars($statusRecenteLabel, ENT_QUOTES, 'UTF-8') ?></small>
+                                    </td>
+                                    <td class="celula-tabela"><?= htmlspecialchars((string) $pedidoRecente['cliente'], ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td class="celula-tabela"><?= $timestampRecente === false ? '—' : date('d/m/Y H:i', $timestampRecente) ?></td>
+                                    <td class="celula-tabela">R$ <?= number_format((float) $pedidoRecente['valor_total'], 2, ',', '.') ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
                 </table>
             </section>
 
@@ -532,7 +701,21 @@ if (!in_array($selecao, $secoes, true)) {
 
                         <div class="campo">
                             <label for="preco">Preço (R$)</label>
-                            <input type="number" id="preco" name="preco" min="0.01" step="0.01" required>
+                            <input type="number" id="preco" name="preco" min="0.01" max="99999999.99" step="0.01" required>
+                        </div>
+
+                        <div class="campo">
+                            <label for="tipo-midia">Mídia disponível</label>
+                            <select id="tipo-midia" name="tipo_midia" required>
+                                <option value="" selected disabled>Selecione a mídia</option>
+                                <option value="digital">Digital</option>
+                                <option value="fisico">Física</option>
+                            </select>
+                        </div>
+
+                        <div class="campo">
+                            <label for="estoque-inicial">Estoque inicial</label>
+                            <input type="number" id="estoque-inicial" name="estoque_inicial" min="0" max="100000" value="25" required>
                         </div>
 
                     </div>
@@ -546,7 +729,7 @@ if (!in_array($selecao, $secoes, true)) {
                         <input type="checkbox" name="destaque" value="1">
                         Exibir como jogo em destaque na página inicial
                     </label>
-                    <p class="estoque-inicial">Cada novo jogo começa com 25 keys online e 25 unidades físicas. Você pode ajustar os dois estoques na tabela.</p>
+                    <p class="estoque-inicial">O estoque e o preço serão registrados para a mídia selecionada. Você pode atualizar o estoque na tabela.</p>
                     <button type="submit">Salvar produto</button>
                 </form>
             </section>
@@ -578,6 +761,7 @@ if (!in_array($selecao, $secoes, true)) {
                                 <?php
                                 $precoOnline = $jogoPainel['preco_online'] !== null ? (float) $jogoPainel['preco_online'] : 0;
                                 $precoFisico = $jogoPainel['preco_fisico'] !== null ? (float) $jogoPainel['preco_fisico'] : 0;
+                                $precosOpcionais = (int) $jogoPainel['customizado'] === 1;
                                 $termosBuscaProduto = implode(' ', [
                                     $jogoPainel['nome'],
                                     $jogoPainel['marca'],
@@ -596,8 +780,8 @@ if (!in_array($selecao, $secoes, true)) {
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_painel'], ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="acao" value="atualizar_preco">
                                             <input type="hidden" name="slug" value="<?= htmlspecialchars($jogoPainel['slug'], ENT_QUOTES, 'UTF-8') ?>">
-                                            <label>Online<input type="number" name="preco_online" min="0.01" max="99999999.99" step="0.01" value="<?= number_format($precoOnline, 2, '.', '') ?>" required></label>
-                                            <label>Físico<input type="number" name="preco_fisico" min="0.01" max="99999999.99" step="0.01" value="<?= number_format($precoFisico, 2, '.', '') ?>" required></label>
+                                            <label>Online<input type="number" name="preco_online" min="0.01" max="99999999.99" step="0.01" value="<?= $jogoPainel['preco_online'] !== null ? number_format($precoOnline, 2, '.', '') : '' ?>" placeholder="<?= $precosOpcionais ? 'Indisponível' : 'Preço padrão' ?>" <?= $precosOpcionais ? '' : 'required' ?>></label>
+                                            <label>Físico<input type="number" name="preco_fisico" min="0.01" max="99999999.99" step="0.01" value="<?= $jogoPainel['preco_fisico'] !== null ? number_format($precoFisico, 2, '.', '') : '' ?>" placeholder="<?= $precosOpcionais ? 'Indisponível' : 'Preço padrão' ?>" <?= $precosOpcionais ? '' : 'required' ?>></label>
                                             <button type="submit">Salvar preços</button>
                                         </form>
                                     </td>
@@ -771,7 +955,7 @@ if (!in_array($selecao, $secoes, true)) {
                                     <th class="coluna-tabela">Cliente</th>
                                     <th class="coluna-tabela">Jogos</th>
                                     <th class="coluna-tabela">Valor</th>
-                                    <th class="coluna-tabela">PIX demo</th>
+                                    <th class="coluna-tabela">Pagamento</th>
                                     <th class="coluna-tabela">Validar</th>
                                 </tr>
                             </thead>
@@ -789,7 +973,9 @@ if (!in_array($selecao, $secoes, true)) {
                                         </td>
                                         <td class="celula-tabela"><?= htmlspecialchars($pedido['jogos'] ?: 'Itens indisponíveis', ENT_QUOTES, 'UTF-8') ?></td>
                                         <td class="celula-tabela">R$ <?= number_format((float) $pedido['valor_total'], 2, ',', '.') ?></td>
-                                        <td class="celula-tabela">R$ <?= number_format((float) $pedido['valor_pix'], 2, ',', '.') ?><small>Não comprova pagamento</small></td>
+                                        <td class="celula-tabela">
+                                            Conferência manual<small>Aprovação do administrador</small>
+                                        </td>
                                         <td class="celula-tabela acoes-pagamento-admin">
                                             <form method="post" action="./painel.php?secao=vendas#pedido-<?= $idPedidoPainel ?>">
                                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_painel'], ENT_QUOTES, 'UTF-8') ?>">
@@ -878,18 +1064,54 @@ if (!in_array($selecao, $secoes, true)) {
                 </form>
             </section>
 
-            <section class="historico-vendas gestao-pagamentos" id="notificar-clientes">
-                <h2>Enviar promoção ou atualização</h2>
-                <p class="texto-keys-admin">A mensagem será enviada como notificação para todas as contas de cliente ativas.</p>
-                <form method="post" action="./painel.php?secao=vendas#notificar-clientes" class="form-keys-admin">
+            <section class="historico-vendas gestao-pagamentos" id="cupons">
+                <h2>Cupons de desconto</h2>
+                <p class="texto-keys-admin">Crie códigos promocionais e escolha o percentual de desconto. O cupom alice10 já está cadastrado com 10%.</p>
+                <form method="post" action="./painel.php?secao=vendas#cupons" class="form-keys-admin">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_painel'], ENT_QUOTES, 'UTF-8') ?>">
-                    <input type="hidden" name="acao" value="notificar_clientes">
-                    <label for="titulo-notificacao">Título</label>
-                    <input id="titulo-notificacao" name="titulo_notificacao" maxlength="150" required>
-                    <label for="descricao-notificacao">Descrição</label>
-                    <textarea id="descricao-notificacao" name="descricao_notificacao" rows="4" maxlength="500" required></textarea>
-                    <button type="submit">Enviar notificação</button>
+                    <input type="hidden" name="acao" value="criar_cupom">
+                    <label for="codigo-cupom">Código do cupom</label>
+                    <input id="codigo-cupom" name="codigo_cupom" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,31}" placeholder="Ex.: alice10" required>
+                    <label for="desconto-percentual">Desconto (%)</label>
+                    <input id="desconto-percentual" name="desconto_percentual" type="number" min="0.01" max="100" step="0.01" placeholder="10" required>
+                    <button type="submit">Criar cupom</button>
                 </form>
+
+                <div class="tabela-vendas">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th class="coluna-tabela">Código</th>
+                                <th class="coluna-tabela">Desconto</th>
+                                <th class="coluna-tabela">Status</th>
+                                <th class="coluna-tabela">Criado em</th>
+                                <th class="coluna-tabela">Ação</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($cuponsPainel as $cupomPainel): ?>
+                                <?php $cupomAtivo = (int) $cupomPainel['ativo'] === 1; ?>
+                                <tr>
+                                    <td class="celula-tabela"><?= htmlspecialchars($cupomPainel['codigo'], ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td class="celula-tabela"><?= number_format((float) $cupomPainel['desconto_percentual'], 2, ',', '.') ?>%</td>
+                                    <td class="celula-tabela"><?= $cupomAtivo ? 'Ativo' : 'Inativo' ?></td>
+                                    <td class="celula-tabela"><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $cupomPainel['criado_em'])), ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td class="celula-tabela acoes-pagamento-admin">
+                                        <form method="post" action="./painel.php?secao=vendas#cupons">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_painel'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <input type="hidden" name="acao" value="alternar_cupom">
+                                            <input type="hidden" name="id_cupom" value="<?= (int) $cupomPainel['id_cupom'] ?>">
+                                            <button type="submit"><?= $cupomAtivo ? 'Desativar' : 'Ativar' ?></button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                            <?php if (!$cuponsPainel): ?>
+                                <tr><td class="celula-tabela" colspan="5">Nenhum cupom cadastrado.</td></tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
             </section>
 
         </section>

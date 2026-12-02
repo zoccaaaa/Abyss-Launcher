@@ -48,7 +48,9 @@ $consultaPedidos = $pdo->prepare(
             (SELECT GROUP_CONCAT(CONCAT(j.nome, ' ×', i.quantidade) ORDER BY i.id_itens_pedido SEPARATOR ', ')
              FROM itens_pedido i
              INNER JOIN jogos j ON j.id_jogo=i.id_jogo
-             WHERE i.id_pedido=p.id_pedido) AS jogos
+             WHERE i.id_pedido=p.id_pedido) AS jogos,
+            EXISTS(SELECT 1 FROM itens_pedido fisico
+                   WHERE fisico.id_pedido=p.id_pedido AND fisico.tipo='fisico') AS possui_fisico
      FROM pedidos p
      WHERE p.id_usuario=:usuario
      ORDER BY p.data_pedido DESC, p.id_pedido DESC"
@@ -111,7 +113,7 @@ $moeda = static fn ($valor): string => 'R$ ' . number_format((float) $valor, 2, 
     <section class="biblioteca-pedidos" id="compras" aria-labelledby="titulo-pedidos">
         <div class="biblioteca-pedidos-topo">
             <h2 id="titulo-pedidos">Meus pedidos</h2>
-            <span>Compras e status de pagamento</span>
+            <span>Status de pagamento e acompanhamento de pedidos</span>
         </div>
         <?php if (!$pedidos): ?>
             <p class="biblioteca-pedidos-vazio">Seus pedidos aparecerão aqui.</p>
@@ -120,9 +122,10 @@ $moeda = static fn ($valor): string => 'R$ ' . number_format((float) $valor, 2, 
                 <?php foreach ($pedidos as $pedido): ?>
                     <?php
                     $statusPedido = (string) $pedido['status_pagamento'];
+                    $possuiMidiaFisica = (int) $pedido['possui_fisico'] === 1;
                     $statusPedidoLabel = $statusPedido === 'pago'
-                        ? 'Pago'
-                        : ($statusPedido === 'recusado' ? 'Pagamento recusado' : 'Aguardando aprovação');
+                        ? ($possuiMidiaFisica ? 'Em preparação para envio' : 'Pago')
+                        : ($statusPedido === 'recusado' ? 'Pagamento recusado' : 'Aguardando aprovação manual');
                     ?>
                     <article class="biblioteca-pedido" id="pedido-<?= (int) $pedido['id_pedido'] ?>">
                         <div class="biblioteca-pedido-info">
@@ -138,6 +141,11 @@ $moeda = static fn ($valor): string => 'R$ ' . number_format((float) $valor, 2, 
                         </div>
                         <?php if ($statusPedido === 'recusado' && $pedido['motivo_recusa']): ?>
                             <p class="biblioteca-pedido-motivo">Motivo: <?= $e($pedido['motivo_recusa']) ?></p>
+                        <?php endif; ?>
+                        <?php if ($possuiMidiaFisica): ?>
+                            <a class="biblioteca-pedido-link" href="./pagamento.php?pedido=<?= (int) $pedido['id_pedido'] ?>">
+                                Acompanhar pedido
+                            </a>
                         <?php elseif ($statusPedido !== 'pago'): ?>
                             <a class="biblioteca-pedido-link" href="./pagamento.php?pedido=<?= (int) $pedido['id_pedido'] ?>">
                                 Ver pagamento
@@ -221,7 +229,11 @@ $moeda = static fn ($valor): string => 'R$ ' . number_format((float) $valor, 2, 
                         <?php else: ?>
                             <p class="biblioteca-chave-pendente">O formato desta compra antiga não foi registrado no banco.</p>
                         <?php endif; ?>
-                        <a class="biblioteca-ver-pedido" href="#pedido-<?= (int) $jogo['pedido_id'] ?>">Pedido #<?= (int) $jogo['pedido_id'] ?></a>
+                        <?php if ($jogo['tipo'] === 'fisico'): ?>
+                            <a class="biblioteca-ver-pedido" href="./pagamento.php?pedido=<?= (int) $jogo['pedido_id'] ?>">Acompanhar pedido #<?= (int) $jogo['pedido_id'] ?></a>
+                        <?php else: ?>
+                            <a class="biblioteca-ver-pedido" href="#pedido-<?= (int) $jogo['pedido_id'] ?>">Pedido #<?= (int) $jogo['pedido_id'] ?></a>
+                        <?php endif; ?>
                     </div>
                 </article>
             <?php endforeach; ?>

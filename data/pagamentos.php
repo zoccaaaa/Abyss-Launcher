@@ -139,6 +139,7 @@ function pagamentosCriarPedido(
         throw new RuntimeException('O carrinho está vazio ou a sessão do cliente expirou.');
     }
 
+    cuponsPreparar($pdo);
     $catalogo = require dirname(__DIR__) . '/jogos.php';
     $pdo->beginTransaction();
 
@@ -156,6 +157,7 @@ function pagamentosCriarPedido(
         $jogosBloqueados = [];
         $itensPedido = [];
         $itensResumo = [];
+        $temMidiaFisica = false;
 
         foreach ($itensCarrinho as $item) {
             if (!is_array($item) || !is_string($item['id'] ?? null)) {
@@ -187,6 +189,9 @@ function pagamentosCriarPedido(
             $tipo = $item['tipo'] ?? '';
             if (!in_array($tipo, ['digital', 'fisico'], true)) {
                 throw new RuntimeException('O formato de um item do carrinho é inválido.');
+            }
+            if ($tipo === 'fisico') {
+                $temMidiaFisica = true;
             }
 
             $jogo = $jogosBloqueados[$slug]['jogo'];
@@ -235,7 +240,7 @@ function pagamentosCriarPedido(
             ];
         }
 
-        $resumo = carrinhoResumo($itensResumo, $cupom, $cep);
+        $resumo = carrinhoResumo($itensResumo, $cupom, $cep, $pdo);
         if ($resumo['frete'] === null) {
             throw new RuntimeException('Cadastre um CEP válido no perfil para calcular a entrega física.');
         }
@@ -254,14 +259,14 @@ function pagamentosCriarPedido(
 
         $criarPedido = $pdo->prepare(
             "INSERT INTO pedidos (id_usuario, valor_total, status_pagamento, valor_pix)
-             VALUES (:usuario, :total, 'aguardando_pagamento', 0.01)"
+             VALUES (:usuario, :total, 'aguardando_pagamento', :valor_pix)"
         );
-        $criarPedido->execute(['usuario' => $usuarioId, 'total' => number_format($total, 2, '.', '')]);
+        $criarPedido->execute([
+            'usuario' => $usuarioId,
+            'total' => number_format($total, 2, '.', ''),
+            'valor_pix' => $temMidiaFisica ? '0.00' : '0.01',
+        ]);
         $pedidoId = (int) $pdo->lastInsertId();
-        $pixPayload = sprintf('ABYSS-DEMO|PEDIDO=%d|VALOR=0.01|NAO-TRANSFERIR', $pedidoId);
-        $salvarPayload = $pdo->prepare('UPDATE pedidos SET pix_payload=:payload WHERE id_pedido=:pedido');
-        $salvarPayload->execute(['payload' => $pixPayload, 'pedido' => $pedidoId]);
-
         $criarItem = $pdo->prepare(
             'INSERT INTO itens_pedido
                 (id_pedido, id_jogo, quantidade, tipo, condicao, plataforma, preco_unitario)
@@ -358,14 +363,25 @@ function pagamentosCriarPedido(
             'descricao' => $descricaoAdmin,
             'pedido' => $pedidoId,
         ]);
-        pagamentosInserirNotificacao(
-            $pdo,
-            $usuarioId,
-            'pedido_pendente',
-            'Pagamento aguardando aprovação',
-            'O pedido #' . $pedidoId . ' foi registrado. O PIX de demonstração é R$ 0,01; aguarde a validação manual. Nenhuma key foi liberada.',
-            $pedidoId
-        );
+        if ($temMidiaFisica) {
+            pagamentosInserirNotificacao(
+                $pdo,
+                $usuarioId,
+                'pedido_fisico_recebido',
+                'Pedido de mídia física recebido',
+                'Recebemos seu pedido #' . $pedidoId . '. A aprovação manual continua normalmente; após a validação, a mídia seguirá para envio. Acompanhe o andamento pela biblioteca.',
+                $pedidoId
+            );
+        } else {
+            pagamentosInserirNotificacao(
+                $pdo,
+                $usuarioId,
+                'pedido_pendente',
+                'Pagamento aguardando aprovação',
+                'O pedido #' . $pedidoId . ' foi registrado. O PIX de demonstração é R$ 0,01; aguarde a validação manual. Nenhuma key foi liberada.',
+                $pedidoId
+            );
+        }
 
         $pdo->commit();
         return $pedidoId;

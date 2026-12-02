@@ -2,7 +2,10 @@
 require './data/auth.php';
 require_once __DIR__ . '/data/inventario.php';
 require_once __DIR__ . '/data/carrinho.php';
+require_once __DIR__ . '/data/pdo.php';
 inventarioSemear($conn);
+$pdoCupons = abyssPdo();
+cuponsPreparar($pdoCupons);
 
 if (empty($_SESSION['csrf_carrinho'])) {
     $_SESSION['csrf_carrinho'] = bin2hex(random_bytes(32));
@@ -51,9 +54,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         } elseif ($acao === 'aplicar_cupom') {
             $cupom = is_string($_POST['cupom'] ?? null) ? trim($_POST['cupom']) : '';
-            if (carrinhoCupomValido($cupom)) {
-                $_SESSION['cupom'] = 'alice10';
-                $_SESSION['carrinho_mensagem'] = 'Cupom alice10 aplicado: 10% de desconto.';
+            if (carrinhoCupomValido($cupom, $pdoCupons)) {
+                $_SESSION['cupom'] = strtolower(trim($cupom));
+                $_SESSION['carrinho_mensagem'] = 'Cupom ' . strtolower(trim($cupom)) . ' aplicado.';
             } else {
                 unset($_SESSION['cupom']);
                 $_SESSION['carrinho_mensagem'] = 'Cupom inválido. Confira o código e tente novamente.';
@@ -73,7 +76,7 @@ $consultaCep = $conn->prepare('SELECT cep FROM usuarios WHERE id_usuario=? LIMIT
 $consultaCep->bind_param('i', $_SESSION['usuario_id']);
 $consultaCep->execute();
 $cepPerfil = (string) ($consultaCep->get_result()->fetch_assoc()['cep'] ?? '');
-$resumo = carrinhoResumo($itensCarrinho, $_SESSION['cupom'] ?? null, $cepPerfil);
+$resumo = carrinhoResumo($itensCarrinho, $_SESSION['cupom'] ?? null, $cepPerfil, $pdoCupons);
 $e = static fn ($valor): string => htmlspecialchars((string) $valor, ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
@@ -170,7 +173,7 @@ $e = static fn ($valor): string => htmlspecialchars((string) $valor, ENT_QUOTES,
                         <input type="hidden" name="acao" value="aplicar_cupom">
                         <label for="cupom">Cupom de desconto</label>
                         <div class="campo-cupom">
-                            <input id="cupom" name="cupom" type="text" placeholder="Digite seu cupom" autocomplete="off" value="<?= !empty($resumo['cupom_aplicado']) ? 'alice10' : '' ?>">
+                            <input id="cupom" name="cupom" type="text" placeholder="Digite seu cupom" autocomplete="off" value="<?= !empty($resumo['cupom_aplicado']) ? $e($_SESSION['cupom'] ?? '') : '' ?>">
                             <button type="submit">Aplicar</button>
                         </div>
                     </form>
@@ -178,7 +181,7 @@ $e = static fn ($valor): string => htmlspecialchars((string) $valor, ENT_QUOTES,
                         <form method="post" class="remover-cupom">
                             <input type="hidden" name="csrf_token" value="<?= $e($_SESSION['csrf_carrinho']) ?>">
                             <input type="hidden" name="acao" value="remover_cupom">
-                            <span>Cupom alice10 aplicado</span>
+                            <span>Cupom <?= $e($_SESSION['cupom'] ?? '') ?> aplicado</span>
                             <button type="submit">Remover</button>
                         </form>
                     <?php endif; ?>

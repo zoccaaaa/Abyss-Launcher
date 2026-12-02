@@ -60,7 +60,7 @@ $destinoNotificacao = static function (array $item) use ($usuarioAdmin): string 
     if ($pedidoId > 0 && $usuarioAdmin && $item['tipo'] === 'pagamento_pendente') {
         return './painel.php?secao=vendas&pedido_id=' . $pedidoId . '#pedido-' . $pedidoId;
     }
-    if ($pedidoId > 0 && in_array($item['tipo'], ['pedido_pendente', 'pagamento_recusado'], true)) {
+    if ($pedidoId > 0 && in_array($item['tipo'], ['pedido_pendente', 'pedido_fisico_recebido', 'pagamento_recusado'], true)) {
         return './pagamento.php?pedido=' . $pedidoId;
     }
     if ($item['tipo'] === 'key_liberada' || $item['tipo'] === 'pagamento_aprovado') {

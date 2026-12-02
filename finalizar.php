@@ -5,11 +5,20 @@ require_once __DIR__ . '/data/carrinho.php';
 require_once __DIR__ . '/data/pdo.php';
 require_once __DIR__ . '/data/pagamentos.php';
 inventarioSemear($conn);
+$pdoCupons = abyssPdo();
+cuponsPreparar($pdoCupons);
 
 $itensCarrinho = is_array($_SESSION['carrinho'] ?? null) ? $_SESSION['carrinho'] : [];
 if (!$itensCarrinho) {
     header('Location: ./Carrinho-nv.php');
     exit;
+}
+$temMidiaFisica = false;
+foreach ($itensCarrinho as $itemCarrinho) {
+    if (is_array($itemCarrinho) && ($itemCarrinho['tipo'] ?? '') === 'fisico') {
+        $temMidiaFisica = true;
+        break;
+    }
 }
 
 $erroCheckout = $_SESSION['erro_checkout'] ?? '';
@@ -17,6 +26,35 @@ unset($_SESSION['erro_checkout']);
 $csrfCheckout = $_SESSION['csrf_checkout'] ?? '';
 if (!is_string($csrfCheckout) || $csrfCheckout === '') {
     $_SESSION['csrf_checkout'] = bin2hex(random_bytes(32));
+}
+$mensagemCupomCheckout = is_string($_SESSION['mensagem_cupom_checkout'] ?? null)
+    ? $_SESSION['mensagem_cupom_checkout']
+    : '';
+unset($_SESSION['mensagem_cupom_checkout']);
+
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST'
+    && in_array($_POST['acao'] ?? '', ['aplicar_cupom', 'remover_cupom'], true)
+) {
+    $csrfRecebido = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
+    if (!hash_equals($_SESSION['csrf_checkout'], $csrfRecebido)) {
+        $_SESSION['mensagem_cupom_checkout'] = 'Sua sessão expirou. Atualize a página e tente novamente.';
+    } elseif (($_POST['acao'] ?? '') === 'aplicar_cupom') {
+        $cupom = is_string($_POST['cupom'] ?? null) ? trim($_POST['cupom']) : '';
+        if (carrinhoCupomValido($cupom, $pdoCupons)) {
+            $_SESSION['cupom'] = strtolower(trim($cupom));
+            $_SESSION['mensagem_cupom_checkout'] = 'Cupom ' . strtolower(trim($cupom)) . ' aplicado.';
+        } else {
+            unset($_SESSION['cupom']);
+            $_SESSION['mensagem_cupom_checkout'] = 'Cupom inválido. Confira o código e tente novamente.';
+        }
+    } else {
+        unset($_SESSION['cupom']);
+        $_SESSION['mensagem_cupom_checkout'] = 'Cupom removido.';
+    }
+
+    header('Location: ./finalizar.php');
+    exit;
 }
 
 $consultaPerfil = $conn->prepare('SELECT cep FROM usuarios WHERE id_usuario=? LIMIT 1');
@@ -55,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'criar_p
     exit;
 }
 
-$resumo = carrinhoResumo($itensCarrinho, $_SESSION['cupom'] ?? null, $cepPerfil);
+$resumo = carrinhoResumo($itensCarrinho, $_SESSION['cupom'] ?? null, $cepPerfil, $pdoCupons);
 $errosEstoque = [];
 
 foreach ($itensCarrinho as $item) {
@@ -150,9 +188,29 @@ $e = static fn ($valor): string => htmlspecialchars((string) $valor, ENT_QUOTES,
 
             <aside class="resumo-pedido" aria-labelledby="titulo-resumo">
                 <h2 id="titulo-resumo">Resumo do pedido</h2>
+                <form method="post" action="./finalizar.php" class="form-cupom-checkout">
+                    <input type="hidden" name="csrf_token" value="<?= $e($_SESSION['csrf_checkout']) ?>">
+                    <input type="hidden" name="acao" value="aplicar_cupom">
+                    <label for="cupom-checkout">Cupom de desconto</label>
+                    <div class="campo-cupom-checkout">
+                        <input id="cupom-checkout" name="cupom" type="text" placeholder="Digite seu cupom" autocomplete="off" value="<?= $resumo['cupom_aplicado'] ? $e($_SESSION['cupom'] ?? '') : '' ?>">
+                        <button type="submit">Aplicar</button>
+                    </div>
+                </form>
+                <?php if ($mensagemCupomCheckout !== ''): ?>
+                    <p class="mensagem-cupom-checkout" role="status"><?= $e($mensagemCupomCheckout) ?></p>
+                <?php endif; ?>
+                <?php if ($resumo['cupom_aplicado']): ?>
+                    <form method="post" action="./finalizar.php" class="remover-cupom-checkout">
+                        <input type="hidden" name="csrf_token" value="<?= $e($_SESSION['csrf_checkout']) ?>">
+                        <input type="hidden" name="acao" value="remover_cupom">
+                        <span>Cupom <?= $e($_SESSION['cupom'] ?? '') ?> aplicado</span>
+                        <button type="submit">Remover</button>
+                    </form>
+                <?php endif; ?>
                 <dl class="valores-pedido">
                     <div><dt>Subtotal</dt><dd><?= carrinhoDinheiro($resumo['subtotal']) ?></dd></div>
-                    <div><dt>Desconto<?= $resumo['cupom_aplicado'] ? ' · alice10' : '' ?></dt><dd><?= carrinhoDinheiro($resumo['desconto']) ?></dd></div>
+                    <div><dt>Desconto<?= $resumo['cupom_aplicado'] ? ' · ' . $e($_SESSION['cupom'] ?? '') : '' ?></dt><dd><?= carrinhoDinheiro($resumo['desconto']) ?></dd></div>
                     <div><dt>Frete</dt><dd><?= $resumo['frete'] === null ? 'CEP necessário' : carrinhoDinheiro($resumo['frete']) ?></dd></div>
                 </dl>
 
@@ -161,7 +219,7 @@ $e = static fn ($valor): string => htmlspecialchars((string) $valor, ENT_QUOTES,
                     <form method="post" action="./finalizar.php">
                         <input type="hidden" name="csrf_token" value="<?= $e($_SESSION['csrf_checkout']) ?>">
                         <input type="hidden" name="acao" value="criar_pedido">
-                        <button class="confirmar-pedido" type="submit">Criar pedido e ver PIX demonstrativo <span aria-hidden="true">›</span></button>
+                        <button class="confirmar-pedido" type="submit"><?= $temMidiaFisica ? 'Registrar pedido e acompanhar aprovação' : 'Criar pedido e ver PIX demonstrativo' ?> <span aria-hidden="true">›</span></button>
                     </form>
                 <?php else: ?>
                     <a class="confirmar-pedido checkout-indisponivel" href="<?= $resumo['frete'] === null ? './perfil.php#editar-perfil' : './Carrinho-nv.php' ?>">Corrigir antes de continuar</a>

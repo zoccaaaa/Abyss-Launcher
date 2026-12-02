@@ -1,8 +1,10 @@
 <?php
 
-function carrinhoCupomValido(?string $cupom): bool
+require_once __DIR__ . '/cupons.php';
+
+function carrinhoCupomValido(?string $cupom, PDO $pdo): bool
 {
-    return is_string($cupom) && strtolower(trim($cupom)) === 'alice10';
+    return cuponsBuscar($pdo, $cupom) !== null;
 }
 
 function carrinhoCalcularFrete(array $itens, ?string $cep): ?float
@@ -37,7 +39,7 @@ function carrinhoCalcularFrete(array $itens, ?string $cep): ?float
     return 19.90;
 }
 
-function carrinhoResumo(array $itens, ?string $cupom, ?string $cep = null): array
+function carrinhoResumo(array $itens, ?string $cupom, ?string $cep, PDO $pdo): array
 {
     $subtotal = 0.0;
     foreach ($itens as $item) {
@@ -46,8 +48,11 @@ function carrinhoResumo(array $itens, ?string $cupom, ?string $cep = null): arra
         $subtotal += $preco * $quantidade;
     }
 
-    $cupomAplicado = carrinhoCupomValido($cupom);
-    $desconto = $cupomAplicado ? round($subtotal * 0.10, 2) : 0.0;
+    $cupomEncontrado = cuponsBuscar($pdo, $cupom);
+    $cupomAplicado = $cupomEncontrado !== null;
+    $desconto = $cupomEncontrado !== null
+        ? cuponsCalcularDesconto($subtotal, $cupomEncontrado['desconto_percentual'])
+        : 0.0;
     $frete = carrinhoCalcularFrete($itens, $cep);
     $total = max(0, $subtotal - $desconto + ($frete ?? 0));
 

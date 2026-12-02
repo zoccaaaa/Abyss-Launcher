@@ -40,7 +40,18 @@ $jogoBase = $jogos[$id] ?? [
 $j = inventarioDadosCompra($jogoBase, $linhaInventario);
 
 $temFisico  = !empty($j['condicoes']);
-$temDigital = isset($j['digital']) && (int) ($j['estoque_digital'] ?? 0) > 0;
+$temDigitalConfigurada = isset($j['digital']) && (float) $j['digital'] > 0;
+$temDigital = $temDigitalConfigurada && (int) ($j['estoque_digital'] ?? 0) > 0;
+if ((int) $linhaInventario['customizado'] === 1) {
+  $formatosDisponiveis = [];
+  if ($temFisico) {
+    $formatosDisponiveis[] = 'Mídia física';
+  }
+  if ($temDigitalConfigurada) {
+    $formatosDisponiveis[] = 'Código digital';
+  }
+  $j['formatos'] = implode(' e ', $formatosDisponiveis);
+}
 
 if (!$temFisico) $tipo = 'digital';
 if ($temFisico && !isset($j['condicoes'][$cond])) $cond = array_key_first($j['condicoes']);
